@@ -112,6 +112,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"data_root": app_state.get_data_root()})
             elif self.path == "/api/metadata":
                 self._send_json(session.get_metadata_context())
+            elif self.path == "/api/color_bands":
+                self._send_json(session.get_color_bands())
             else:
                 self._send_json({"error": "not found"}, 404)
         except Exception as e:
@@ -186,6 +188,13 @@ class Handler(BaseHTTPRequestHandler):
 
             elif self.path == "/api/metadata/update":
                 result = session.update_metadata(body["overrides"])
+                self._send_json(result)
+
+            elif self.path == "/api/color_bands/adjust":
+                result = session.adjust_color_band(
+                    body["hue_deg"], body["band_name"],
+                    body["saturation_delta"], body["luminance_delta"],
+                )
                 self._send_json(result)
 
             else:
