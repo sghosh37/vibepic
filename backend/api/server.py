@@ -1,0 +1,216 @@
+"""
+Local web server for the editor GUI. Uses only the Python standard library
+(http.server) - no FastAPI/Flask/uvicorn needed, keeping the tool lightweight
+and dependency-free beyond the image libs you already installed.
+
+Run: python run.py   (from the project root)
+Then open http://127.0.0.1:8756 in your browser.
+"""
+from __future__ import annotations
+import json
+import os
+import sys
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+
+from backend.api.state import session
+from backend.api import app_state
+
+FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "frontend")
+PORT = 8756
+
+
+def _fix_tcl_tk_env() -> None:
+    """Some Windows Python installs ship Tcl/Tk under <prefix>/tcl/tclX.Y, but
+    tkinter's default search looks under <prefix>/lib/tclX.Y and fails to find
+    init.tcl ("Can't find a usable init.tcl"). Point TCL_LIBRARY/TK_LIBRARY at
+    the real location if they're not already set."""
+    if os.name != "nt" or os.environ.get("TCL_LIBRARY"):
+        return
+    base = os.path.join(sys.base_prefix, "tcl")
+    if not os.path.isdir(base):
+        return
+    for name in os.listdir(base):
+        if name.startswith("tcl8"):
+            os.environ["TCL_LIBRARY"] = os.path.join(base, name)
+        elif name.startswith("tk8"):
+            os.environ["TK_LIBRARY"] = os.path.join(base, name)
+
+
+def open_native_file_dialog() -> str | None:
+    """Native OS file picker via tkinter (ships with standard Python installs
+    on Windows/Mac; on some Linux distros install via `apt install python3-tk`)."""
+    _fix_tcl_tk_env()
+    import tkinter as tk
+    from tkinter import filedialog
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    path = filedialog.askopenfilename(
+        title="Choose a photo",
+        filetypes=[
+            ("Photos", "*.arw *.cr2 *.cr3 *.nef *.dng *.raf *.orf *.rw2 *.jpg *.jpeg *.png *.tif *.tiff"),
+            ("All files", "*.*"),
+        ],
+    )
+    root.destroy()
+    return path or None
+
+
+def open_native_folder_dialog() -> str | None:
+    """Native OS folder picker via tkinter, used for library root / export destination."""
+    _fix_tcl_tk_env()
+    import tkinter as tk
+    from tkinter import filedialog
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    path = filedialog.askdirectory(title="Choose a folder")
+    root.destroy()
+    return path or None
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        pass  # keep console quiet; comment out to debug
+
+    def _send_json(self, payload: dict, status: int = 200):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_json(self) -> dict:
+        length = int(self.headers.get("Content-Length", 0))
+        if length == 0:
+            return {}
+        return json.loads(self.rfile.read(length))
+
+    def _serve_frontend(self):
+        path = os.path.join(FRONTEND_DIR, "index.html")
+        with open(path, "rb") as f:
+            body = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        try:
+            if self.path == "/" or self.path == "/index.html":
+                self._serve_frontend()
+            elif self.path == "/api/ops":
+                self._send_json(session.state_response())
+            elif self.path == "/api/app_state":
+                self._send_json(app_state.load_app_state())
+            elif self.path == "/api/settings":
+                self._send_json({"data_root": app_state.get_data_root()})
+            elif self.path == "/api/metadata":
+                self._send_json(session.get_metadata_context())
+            else:
+                self._send_json({"error": "not found"}, 404)
+        except Exception as e:
+            traceback.print_exc()
+            self._send_json({"error": str(e)}, 500)
+
+    def do_POST(self):
+        try:
+            body = self._read_json()
+
+            if self.path == "/api/browse":
+                path = open_native_file_dialog()
+                self._send_json({"path": path})
+
+            elif self.path == "/api/load":
+                result = session.load(body["path"])
+                self._send_json(result)
+
+            elif self.path == "/api/adjust":
+                result = session.upsert_singleton_op(body["type"], body["params"])
+                self._send_json(result)
+
+            elif self.path == "/api/op/add":
+                result = session.add_op(body["type"], body["params"], body.get("source_command"))
+                self._send_json(result)
+
+            elif self.path == "/api/op/remove":
+                result = session.remove_op(body["id"])
+                self._send_json(result)
+
+            elif self.path == "/api/op/toggle":
+                result = session.toggle_op(body["id"], body["enabled"])
+                self._send_json(result)
+
+            elif self.path == "/api/ai_command":
+                # STUB - real Claude API command parsing lands next build session.
+                # Wired up now so the UI/UX is already correct; only this handler
+                # needs to change later (parse body["command"] -> call session.add_op).
+                self._send_json({
+                    "status": "not_connected",
+                    "message": "AI command parsing isn't wired up yet — that's next session. "
+                               "Use the sliders for now.",
+                })
+
+            elif self.path == "/api/export":
+                session.export(body["path"])
+                self._send_json({"status": "ok", "path": body["path"]})
+
+            elif self.path == "/api/browse_folder":
+                self._send_json({"path": open_native_folder_dialog()})
+
+            elif self.path == "/api/library/load":
+                result = session.set_library_root(body["path"])
+                self._send_json(result)
+
+            elif self.path == "/api/library/thumbnail":
+                thumb = session.get_thumbnail(body["rel_path"])
+                self._send_json({"thumb_b64": thumb})
+
+            elif self.path == "/api/library/open":
+                result = session.open_from_library(body["rel_path"])
+                self._send_json(result)
+
+            elif self.path == "/api/library/export":
+                result = session.export_library(body["out_root"])
+                self._send_json(result)
+
+            elif self.path == "/api/settings/data_root":
+                app_state.set_data_root(body["path"])
+                session.reset()
+                self._send_json({"data_root": app_state.get_data_root()})
+
+            elif self.path == "/api/metadata/update":
+                result = session.update_metadata(body["overrides"])
+                self._send_json(result)
+
+            else:
+                self._send_json({"error": "not found"}, 404)
+
+        except Exception as e:
+            traceback.print_exc()
+            self._send_json({"error": str(e)}, 500)
+
+
+def main():
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    url = f"http://127.0.0.1:{PORT}"
+    print(f"Photo editor running at {url}")
+    try:
+        import webbrowser
+        webbrowser.open(url)
+    except Exception:
+        pass
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down.")
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    main()

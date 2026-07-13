@@ -1,0 +1,97 @@
+import sys, os, threading, time, json, urllib.request
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+import numpy as np
+import cv2
+
+from backend.api.server import Handler
+from http.server import ThreadingHTTPServer
+
+TEST_DIR = os.path.join(os.path.dirname(__file__), "output")
+os.makedirs(TEST_DIR, exist_ok=True)
+TEST_IMG = os.path.join(TEST_DIR, "server_test.png")
+
+def make_test_image():
+    h, w = 300, 400
+    img = np.zeros((h, w, 3), dtype=np.uint8)
+    img[:, :] = (60, 90, 120)
+    cv2.rectangle(img, (50, 50), (150, 150), (90, 210, 225), -1)
+    cv2.imwrite(TEST_IMG, img)
+
+def call(method, path, body=None):
+    url = f"http://127.0.0.1:8756{path}"
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method,
+                                  headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read())
+
+def main():
+    make_test_image()
+    server = ThreadingHTTPServer(("127.0.0.1", 8756), Handler)
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+    time.sleep(0.3)
+
+    try:
+        print("[1] Loading test image via /api/load ...")
+        r = call("POST", "/api/load", {"path": TEST_IMG})
+        assert "preview_b64" in r and len(r["preview_b64"]) > 100
+        assert r["width"] == 400 and r["height"] == 300
+        print(f"    OK - {r['width']}x{r['height']}, {len(r['ops'])} existing ops, preview {len(r['preview_b64'])} b64 chars")
+
+        print("[2] Adjusting exposure slider via /api/adjust ...")
+        r = call("POST", "/api/adjust", {"type": "exposure", "params": {"stops": 0.5}})
+        assert len(r["ops"]) == 1 and r["ops"][0]["type"] == "exposure"
+        print(f"    OK - {len(r['ops'])} op(s) in stack")
+
+        print("[3] Moving exposure again (should update, not duplicate) ...")
+        r = call("POST", "/api/adjust", {"type": "exposure", "params": {"stops": 0.8}})
+        assert len(r["ops"]) == 1, f"expected 1 op (singleton update), got {len(r['ops'])}"
+        assert r["ops"][0]["params"]["stops"] == 0.8
+        print(f"    OK - still {len(r['ops'])} op (singleton behavior confirmed)")
+
+        print("[4] Adding contrast (different type, should add a 2nd op) ...")
+        r = call("POST", "/api/adjust", {"type": "contrast", "params": {"amount": 20}})
+        assert len(r["ops"]) == 2
+        print(f"    OK - {len(r['ops'])} ops now")
+
+        print("[5] Simulating an AI-command-derived op via /api/op/add ...")
+        r = call("POST", "/api/op/add", {
+            "type": "hue_target_adjust",
+            "params": {"target_hue_deg": 60, "hue_width_deg": 40, "saturation_delta": 30, "luminance_delta": 0},
+            "source_command": "make yellow pop",
+        })
+        assert len(r["ops"]) == 3
+        non_singleton = [o for o in r["ops"] if not o["is_singleton"]]
+        assert len(non_singleton) == 1 and non_singleton[0]["source_command"] == "make yellow pop"
+        print(f"    OK - {len(r['ops'])} ops, 1 correctly flagged as AI-history (not a slider)")
+
+        print("[6] Removing the AI op ...")
+        op_id = non_singleton[0]["id"]
+        r = call("POST", "/api/op/remove", {"id": op_id})
+        assert len(r["ops"]) == 2
+        print(f"    OK - back to {len(r['ops'])} ops")
+
+        print("[7] Checking GET /api/ops reflects current state ...")
+        r2 = call("GET", "/api/ops")
+        assert len(r2["ops"]) == 2
+        print("    OK")
+
+        print("[8] Testing AI stub endpoint (should say not connected) ...")
+        r = call("POST", "/api/ai_command", {"command": "make sky bluer"})
+        assert r["status"] == "not_connected"
+        print(f"    OK - stub message: \"{r['message']}\"")
+
+        print("[9] Exporting full-res render ...")
+        export_path = os.path.join(TEST_DIR, "server_test_exported.jpg")
+        r = call("POST", "/api/export", {"path": export_path})
+        assert r["status"] == "ok" and os.path.exists(export_path)
+        print(f"    OK - exported to {export_path}, size={os.path.getsize(export_path)} bytes")
+
+        print("\n✅ ALL SERVER CHECKS PASSED")
+    finally:
+        server.shutdown()
+
+if __name__ == "__main__":
+    main()

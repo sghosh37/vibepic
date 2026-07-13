@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "vibepic",
+      "runtimeExecutable": "py",
+      "runtimeArgs": ["run.py"],
+      "port": 8756
+    },
+    {
+      "name": "vibepic-static",
+      "runtimeExecutable": "py",
+      "runtimeArgs": ["-m", "http.server", "8757", "-d", "frontend"],
+      "port": 8757
+    }
+  ]
+}

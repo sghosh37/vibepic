@@ -1,0 +1,221 @@
+"""
+Single-image editing session, held in memory. This is a personal local tool,
+not a multi-user server, so a module-level singleton is the right amount of
+complexity - no database, no auth, no sessions-per-user.
+"""
+from __future__ import annotations
+import base64
+import sys
+import os
+from dataclasses import asdict
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+
+import cv2
+import numpy as np
+
+from backend.engine.decoder import load_image
+from backend.engine.edit_stack import EditStack, EditOp
+from backend.engine import library, catalog
+from backend.api import app_state
+
+PREVIEW_MAX_DIM = 1400
+
+# The 8 "global slider" op types are singletons in the stack: moving a slider
+# updates the existing op rather than appending a new one each drag event.
+# AI-command-produced ops (recolor_masked, extra hue_target_adjust calls) are
+# NOT singletons - each command becomes its own reviewable history entry.
+SINGLETON_OP_TYPES = {
+    "exposure", "white_balance", "contrast", "saturation",
+    "shadows_highlights", "sharpen",
+}
+
+
+class Session:
+    def __init__(self):
+        self.stack: EditStack | None = None
+        # Interactive/preview-resolution decode (half_size for RAW - see decoder.load_image).
+        # Never used for export; export always re-decodes fresh at full quality.
+        self._decoded_full: np.ndarray | None = None
+        self.library_root: str | None = None
+        self._library_listing: list[str] = []
+        self._catalog: dict | None = None
+        self._current_rel_path: str | None = None  # set only for library-opened photos
+
+    def reset(self) -> None:
+        """Full clean slate - used when the data root is relocated mid-session,
+        so a stale in-memory catalog never gets written under the new root."""
+        self.stack = None
+        self._decoded_full = None
+        self.library_root = None
+        self._library_listing = []
+        self._catalog = None
+        self._current_rel_path = None
+
+    def load(self, path: str) -> dict:
+        self._decoded_full = load_image(path, half_size=True)
+        self.stack = EditStack.load(path)  # picks up existing sidecar if present
+        self._current_rel_path = None  # ad-hoc browse never writes into a stale catalog
+        app_state.save_app_state(last_image=path)
+        return self.state_response()
+
+    # ---- library ----
+    def set_library_root(self, path: str) -> dict:
+        if not os.path.isdir(path):
+            raise ValueError(f"Not a folder: {path}")
+        path = os.path.normpath(path)
+        self.library_root = path
+        self._library_listing = library.scan_folder(path)
+        app_state.add_recent_library(path)
+
+        data_root = app_state.get_data_root()
+        self._catalog = catalog.load_catalog(data_root, path)
+        migrated = False
+        for rel_path in self._library_listing:
+            abs_path = os.path.join(path, rel_path)
+            if catalog.migrate_sidecar_if_present(abs_path, rel_path, self._catalog):
+                migrated = True
+        if migrated:
+            catalog.save_catalog(data_root, path, self._catalog)
+
+        return self.library_state_response()
+
+    def library_state_response(self) -> dict:
+        return {
+            "library_root": self.library_root,
+            "images": self._library_listing,
+            "recent_libraries": app_state.load_app_state().get("recent_libraries", []),
+        }
+
+    def get_thumbnail(self, rel_path: str) -> str:
+        if self.library_root is None:
+            raise RuntimeError("No library folder loaded")
+        return library.get_cached_thumbnail_b64(self.library_root, rel_path)
+
+    def open_from_library(self, rel_path: str) -> dict:
+        if self.library_root is None or self._catalog is None:
+            raise RuntimeError("No library folder loaded")
+        abs_path = os.path.join(self.library_root, rel_path)
+        self._decoded_full = load_image(abs_path, half_size=True)
+        stack = EditStack(abs_path)
+        stack.ops = [EditOp(**o) for o in catalog.get_ops(self._catalog, rel_path)]
+        stack.metadata_overrides = catalog.get_metadata(self._catalog, rel_path)
+        self.stack = stack
+        self._current_rel_path = rel_path
+        app_state.save_app_state(last_image=abs_path)
+        return self.state_response()
+
+    def export_library(self, out_root: str) -> dict:
+        if self.library_root is None:
+            raise RuntimeError("No library folder loaded")
+        return library.export_library(self.library_root, out_root, catalog=self._catalog)
+
+    def _require_loaded(self):
+        if self.stack is None or self._decoded_full is None:
+            raise RuntimeError("No image loaded yet")
+
+    def _persist_stack(self) -> None:
+        if self._current_rel_path is not None:
+            catalog.set_ops(self._catalog, self._current_rel_path, [asdict(o) for o in self.stack.ops])
+            catalog.set_metadata(self._catalog, self._current_rel_path, self.stack.metadata_overrides)
+            catalog.save_catalog(app_state.get_data_root(), self.library_root, self._catalog)
+        else:
+            self.stack.save()
+
+    def upsert_singleton_op(self, op_type: str, params: dict) -> dict:
+        self._require_loaded()
+        existing = next((o for o in self.stack.ops if o.type == op_type and o.mask_ref is None), None)
+        if existing:
+            existing.params = params
+        else:
+            self.stack.add(EditOp.new(op_type, params))
+        self._persist_stack()
+        return self.state_response()
+
+    def add_op(self, op_type: str, params: dict, source_command: str | None = None) -> dict:
+        self._require_loaded()
+        self.stack.add(EditOp.new(op_type, params, source_command=source_command))
+        self._persist_stack()
+        return self.state_response()
+
+    def remove_op(self, op_id: str) -> dict:
+        self._require_loaded()
+        self.stack.remove(op_id)
+        self._persist_stack()
+        return self.state_response()
+
+    def toggle_op(self, op_id: str, enabled: bool) -> dict:
+        self._require_loaded()
+        self.stack.set_enabled(op_id, enabled)
+        self._persist_stack()
+        return self.state_response()
+
+    def render_preview_b64(self) -> str:
+        self._require_loaded()
+        h, w = self._decoded_full.shape[:2]
+        scale = min(1.0, PREVIEW_MAX_DIM / max(h, w))
+        src = self._decoded_full
+        if scale < 1.0:
+            src = cv2.resize(src, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+        rendered = self.stack.render(source_img=src)
+        out = np.clip(rendered * 255.0, 0, 255).astype(np.uint8)
+        bgr = cv2.cvtColor(out, cv2.COLOR_RGB2BGR)
+        ok, buf = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        if not ok:
+            raise RuntimeError("Failed to encode preview")
+        return base64.b64encode(buf.tobytes()).decode("ascii")
+
+    def export(self, out_path: str) -> None:
+        self._require_loaded()
+        # Fresh full-quality decode from disk - never reuse the fast/half_size
+        # decode cached in _decoded_full, which is preview-resolution only.
+        rendered = self.stack.render()
+        from backend.engine.decoder import save_image
+        save_image(rendered, out_path, exif_overrides=self.stack.metadata_overrides)
+
+    # ---- metadata ----
+    def get_metadata_context(self) -> dict:
+        self._require_loaded()
+        from backend.engine import metadata
+        fields = metadata.read_all_fields(self.stack.source_path)
+        overrides = self.stack.metadata_overrides
+        editable_current = {
+            name: overrides.get(name, fields.get(read_key, ""))
+            for name, read_key in metadata.EDITABLE_FIELD_READ_KEYS.items()
+        }
+        return {
+            "editable": metadata.is_metadata_editable(self.stack.source_path),
+            "fields": fields,
+            "overrides": overrides,
+            "editable_field_names": list(metadata.EDITABLE_FIELDS),
+            "editable_current": editable_current,
+        }
+
+    def update_metadata(self, overrides: dict) -> dict:
+        self._require_loaded()
+        from backend.engine import metadata
+        filtered = {k: v for k, v in overrides.items() if k in metadata.EDITABLE_FIELDS}
+        self.stack.metadata_overrides.update(filtered)
+        self._persist_stack()
+        return self.state_response()
+
+    def state_response(self) -> dict:
+        self._require_loaded()
+        h, w = self._decoded_full.shape[:2]
+        return {
+            "source_path": self.stack.source_path,
+            "width": int(w),
+            "height": int(h),
+            "ops": [
+                {
+                    "id": o.id, "type": o.type, "params": o.params,
+                    "enabled": o.enabled, "source_command": o.source_command,
+                    "is_singleton": o.type in SINGLETON_OP_TYPES and o.mask_ref is None,
+                }
+                for o in self.stack.ops
+            ],
+            "preview_b64": self.render_preview_b64(),
+        }
+
+
+session = Session()

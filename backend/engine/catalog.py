@@ -1,0 +1,77 @@
+"""
+Combined per-library edit catalog: one JSON file holding every photo's edit
+ops + metadata overrides for a given library root, keyed by path relative to
+that root. Replaces scattered per-photo .editstack.json sidecars for
+library-opened photos.
+
+Each catalog entry is {"ops": [...], "metadata": {...}} - the same shapes
+EditStack already writes to a sidecar, just nested one level deeper under the
+photo's relative path. A bare list (this catalog's original shape, before
+metadata support) is tolerated on read and normalized to the new shape the
+first time an entry is written - no separate migration pass needed.
+"""
+from __future__ import annotations
+import json
+import os
+from dataclasses import asdict
+
+from .edit_stack import EditStack
+from .library import _path_digest
+
+
+def _catalog_path(data_root: str, library_root: str) -> str:
+    return os.path.join(data_root, "catalogs", f"{_path_digest(library_root)}.json")
+
+
+def load_catalog(data_root: str, library_root: str) -> dict:
+    try:
+        with open(_catalog_path(data_root, library_root)) as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def save_catalog(data_root: str, library_root: str, catalog: dict) -> None:
+    path = _catalog_path(data_root, library_root)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(catalog, f, indent=2)
+
+
+def _entry(catalog: dict, rel_path: str) -> dict:
+    raw = catalog.get(rel_path, {})
+    if isinstance(raw, list):  # legacy bare-ops-list shape
+        return {"ops": raw, "metadata": {}}
+    return raw
+
+
+def get_ops(catalog: dict, rel_path: str) -> list[dict]:
+    return _entry(catalog, rel_path).get("ops", [])
+
+
+def set_ops(catalog: dict, rel_path: str, ops: list[dict]) -> None:
+    catalog[rel_path] = {"ops": ops, "metadata": get_metadata(catalog, rel_path)}
+
+
+def get_metadata(catalog: dict, rel_path: str) -> dict:
+    return _entry(catalog, rel_path).get("metadata", {})
+
+
+def set_metadata(catalog: dict, rel_path: str, metadata: dict) -> None:
+    catalog[rel_path] = {"ops": get_ops(catalog, rel_path), "metadata": metadata}
+
+
+def migrate_sidecar_if_present(abs_path: str, rel_path: str, catalog: dict) -> bool:
+    """One-time import of a legacy per-photo sidecar into the catalog, if the
+    photo isn't already tracked there. The sidecar file itself is left alone."""
+    if rel_path in catalog:
+        return False
+    stack = EditStack(abs_path)
+    if not os.path.exists(stack.sidecar_path()):
+        return False
+    stack = EditStack.load(abs_path)
+    catalog[rel_path] = {
+        "ops": [asdict(o) for o in stack.ops],
+        "metadata": stack.metadata_overrides,
+    }
+    return True
