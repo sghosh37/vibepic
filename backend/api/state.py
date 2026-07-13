@@ -199,6 +199,39 @@ class Session:
         self._persist_stack()
         return self.state_response()
 
+    # ---- color mixer ----
+    def get_color_bands(self) -> dict:
+        self._require_loaded()
+        from backend.engine import color_analysis
+        detected = color_analysis.detect_present_colors(self._decoded_full)
+        for band in detected:
+            existing = next((o for o in self.stack.ops if o.type == "hue_target_adjust"
+                              and o.params.get("target_hue_deg") == band["hue_deg"]), None)
+            band["saturation_delta"] = existing.params.get("saturation_delta", 0) if existing else 0
+            band["luminance_delta"] = existing.params.get("luminance_delta", 0) if existing else 0
+        return {"bands": detected, "band_width_deg": color_analysis.BAND_WIDTH_DEG}
+
+    def adjust_color_band(self, hue_deg: int, band_name: str,
+                           saturation_delta: float, luminance_delta: float) -> dict:
+        self._require_loaded()
+        from backend.engine import color_analysis
+        existing = next((o for o in self.stack.ops if o.type == "hue_target_adjust"
+                          and o.params.get("target_hue_deg") == hue_deg), None)
+        if saturation_delta == 0 and luminance_delta == 0:
+            if existing:
+                self.stack.remove(existing.id)
+        else:
+            params = {
+                "target_hue_deg": hue_deg, "hue_width_deg": color_analysis.BAND_WIDTH_DEG,
+                "saturation_delta": saturation_delta, "luminance_delta": luminance_delta,
+            }
+            if existing:
+                self.stack.update_params(existing.id, params)
+            else:
+                self.stack.add(EditOp.new("hue_target_adjust", params, source_command=f"Color Mixer: {band_name}"))
+        self._persist_stack()
+        return self.state_response()
+
     def state_response(self) -> dict:
         self._require_loaded()
         h, w = self._decoded_full.shape[:2]
