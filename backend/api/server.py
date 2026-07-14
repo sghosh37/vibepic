@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from backend.api.state import session
 from backend.api import app_state
+from backend.engine import ai_command
 
 FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "frontend")
 PORT = 8756
@@ -153,14 +154,19 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(result)
 
             elif self.path == "/api/ai_command":
-                # STUB - real Claude API command parsing lands next build session.
-                # Wired up now so the UI/UX is already correct; only this handler
-                # needs to change later (parse body["command"] -> call session.add_op).
-                self._send_json({
-                    "status": "not_connected",
-                    "message": "AI command parsing isn't wired up yet — that's next session. "
-                               "Use the sliders for now.",
-                })
+                result = ai_command.parse_command(body["command"])
+                if result["status"] == "ok":
+                    proposal = session.propose_ai_ops(result["ops"], body["command"])
+                    self._send_json({"status": "proposed", "message": result["message"], **proposal})
+                else:
+                    self._send_json({"status": result["status"], "message": result["message"]})
+
+            elif self.path == "/api/ai_command/confirm":
+                self._send_json(session.confirm_ai_ops())
+
+            elif self.path == "/api/ai_command/reject":
+                session.reject_ai_ops()
+                self._send_json({"status": "ok"})
 
             elif self.path == "/api/export":
                 session.export(body["path"])

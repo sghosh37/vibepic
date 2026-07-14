@@ -120,6 +120,8 @@
     cursor: pointer; user-select: none;
   }
   .slider-row label:hover { color: var(--text-primary); }
+  .slider-row.has-ai-edit label { color: var(--accent); font-weight: 600; }
+  .slider-row.has-ai-edit label:hover { color: var(--accent); filter: brightness(1.15); }
 
   .color-bands-empty { color: var(--text-dim); font-size: 11px; }
   .color-band-group { margin-bottom: 11px; }
@@ -157,6 +159,40 @@
   #ai-input::placeholder { color: var(--text-dim); }
   #ai-input:focus { outline: none; border-color: var(--accent-dim); }
   #ai-status { font-size: 11px; color: var(--text-dim); margin-top: 6px; font-family: var(--font-mono); min-height: 14px; }
+
+  #ai-proposal-modal {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35);
+    align-items: center; justify-content: center; z-index: 10;
+  }
+  #ai-proposal-modal.open { display: flex; }
+  #ai-proposal-panel {
+    background: var(--bg-panel); border: 1px solid var(--border); border-radius: 6px;
+    width: 320px; max-width: 90vw; max-height: 80vh; display: flex; flex-direction: column;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.25);
+  }
+  #ai-proposal-panel header {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+  }
+  #ai-proposal-panel header .title { font-weight: 700; font-size: 14px; }
+  #ai-proposal-message {
+    padding: 10px 18px; color: var(--text-secondary); font-size: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  #ai-proposal-diffs { padding: 4px 18px; overflow-y: auto; }
+  #ai-proposal-diffs:empty { display: none; }
+  .diff-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12px;
+  }
+  .diff-row:last-child { border-bottom: none; }
+  .diff-row .label { color: var(--text-secondary); }
+  .diff-row .values { font-family: var(--font-mono); color: var(--text-dim); white-space: nowrap; }
+  .diff-row .values .arrow { margin: 0 4px; }
+  .diff-row .values .to { color: var(--accent); font-weight: 600; }
+  #ai-proposal-panel footer {
+    padding: 12px 18px; display: flex; gap: 8px; border-top: 1px solid var(--border);
+  }
+  #ai-proposal-panel footer button { flex: 1; padding: 7px 0; }
 
   #history { flex-shrink: 0; max-height: 140px; overflow-y: auto; background: var(--bg-panel); border-bottom: 1px solid var(--border); }
   .history-empty { padding: 12px 18px; color: var(--text-dim); font-size: 12px; }
@@ -453,6 +489,20 @@
   </div>
 </div>
 
+<div id="ai-proposal-modal">
+  <div id="ai-proposal-panel">
+    <header>
+      <div class="title">Proposed Edit</div>
+    </header>
+    <div id="ai-proposal-message"></div>
+    <div id="ai-proposal-diffs"></div>
+    <footer>
+      <button id="ai-apply-btn" class="primary">Apply</button>
+      <button id="ai-discard-btn">Discard</button>
+    </footer>
+  </div>
+</div>
+
 <script>
 const API = "";
 let state = { loaded: false, ops: [] };
@@ -474,6 +524,11 @@ const els = {
   aiInput: document.getElementById("ai-input"),
   aiBtn: document.getElementById("ai-btn"),
   aiStatus: document.getElementById("ai-status"),
+  aiProposalModal: document.getElementById("ai-proposal-modal"),
+  aiProposalMessage: document.getElementById("ai-proposal-message"),
+  aiProposalDiffs: document.getElementById("ai-proposal-diffs"),
+  aiApplyBtn: document.getElementById("ai-apply-btn"),
+  aiDiscardBtn: document.getElementById("ai-discard-btn"),
   history: document.getElementById("history"),
   exportBtn: document.getElementById("export-btn"),
   sliders: Array.from(document.querySelectorAll(".slider-row")),
@@ -530,6 +585,8 @@ els.tabButtons.forEach(btn => btn.addEventListener("click", () => switchTab(btn.
 
 function enableDevelopControls() {
   [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn].forEach(el => el.disabled = false);
+  els.aiProposalModal.classList.remove("open");
+  els.aiStatus.textContent = "";
   els.sliders.forEach(row => {
     row.querySelector('input[type=range]').disabled = false;
     row.querySelector('input[type=number]').disabled = false;
@@ -623,6 +680,16 @@ function renderSlidersFromOps() {
     input.value = v;
     valInput.value = Number(v).toFixed(param === "stops" ? 2 : param === "rotate_deg" ? 1 : 0);
     updateTrackFill(input);
+
+    // AI-command edits of this type/param are separate, individually-removable
+    // ops (see Applied Edits below) - they don't move this slider's own value,
+    // but they DO still apply on render. Flag it so it's not read as "nothing
+    // happened here" when the photo visibly changed but this slider didn't.
+    const hasAiEdit = state.ops.some(o => o.type === opType && !o.is_singleton && param in o.params);
+    row.classList.toggle("has-ai-edit", hasAiEdit);
+    row.querySelector("label").title = hasAiEdit
+      ? "Click to reset (also adjusted by an AI edit - see Applied Edits below)"
+      : "Click to reset";
   });
 }
 
@@ -899,24 +966,93 @@ els.browseBtn.addEventListener("click", async () => {
   }
 });
 
-// --- AI command bar (stub backend for now) ---
+// --- AI command bar ---
+const HUE_PARAM_LABELS = {
+  target_hue_deg: "Hue", hue_width_deg: "Hue Width",
+  saturation_delta: "Saturation", luminance_delta: "Luminance",
+};
+
+function paramLabel(opType, param) {
+  const row = els.sliders.find(r => r.dataset.op === opType && r.dataset.param === param);
+  if (row) return row.querySelector("label").textContent;
+  return HUE_PARAM_LABELS[param] || param;
+}
+
+function formatParamValue(param, value) {
+  const decimals = param === "stops" ? 2 : (param === "rotate_deg" ? 1 : 0);
+  return Number(value).toFixed(decimals);
+}
+
+function currentParamValue(opType, param) {
+  const op = state.ops.find(o => o.type === opType && o.is_singleton);
+  return op ? (op.params[param] ?? 0) : 0;
+}
+
+function renderAiProposalDiffs(opsPreview) {
+  els.aiProposalDiffs.innerHTML = "";
+  (opsPreview || []).forEach(entry => {
+    Object.keys(entry.params).forEach(param => {
+      const before = currentParamValue(entry.type, param);
+      const after = entry.params[param];
+      if (formatParamValue(param, before) === formatParamValue(param, after)) return;
+      const row = document.createElement("div");
+      row.className = "diff-row";
+      row.innerHTML = `
+        <div class="label">${escapeHtml(paramLabel(entry.type, param))}</div>
+        <div class="values">${formatParamValue(param, before)}<span class="arrow">→</span><span class="to">${formatParamValue(param, after)}</span></div>`;
+      els.aiProposalDiffs.appendChild(row);
+    });
+  });
+}
+
+function closeAiProposal() {
+  els.aiProposalModal.classList.remove("open");
+  els.aiInput.disabled = false;
+}
+
 async function submitAiCommand() {
   const cmd = els.aiInput.value.trim();
   if (!cmd) return;
   els.aiStatus.textContent = "thinking...";
+  els.aiBtn.disabled = true;
   try {
     const data = await post("/api/ai_command", { command: cmd });
     els.aiStatus.textContent = data.message || "";
-    if (data.status === "ok") {
-      applyState(data);
-      els.aiInput.value = "";
+    if (data.status === "proposed") {
+      els.previewImg.src = "data:image/jpeg;base64," + data.preview_b64;
+      els.aiInput.disabled = true;
+      els.aiProposalMessage.textContent = data.message || "";
+      renderAiProposalDiffs(data.ops_preview);
+      els.aiProposalModal.classList.add("open");
     }
   } catch (e) {
     els.aiStatus.textContent = "error: " + e.message;
+  } finally {
+    els.aiBtn.disabled = false;
   }
 }
 els.aiBtn.addEventListener("click", submitAiCommand);
 els.aiInput.addEventListener("keydown", e => { if (e.key === "Enter") submitAiCommand(); });
+
+els.aiApplyBtn.addEventListener("click", async () => {
+  const data = await post("/api/ai_command/confirm", {});
+  applyState(data);
+  els.aiInput.value = "";
+  els.aiStatus.textContent = "Applied.";
+  closeAiProposal();
+});
+
+els.aiDiscardBtn.addEventListener("click", async () => {
+  await post("/api/ai_command/reject", {});
+  const data = await (await fetch(API + "/api/ops")).json();
+  applyState(data);
+  els.aiStatus.textContent = "Discarded.";
+  closeAiProposal();
+});
+
+els.aiProposalModal.addEventListener("click", async e => {
+  if (e.target === els.aiProposalModal) els.aiDiscardBtn.click();
+});
 
 // --- export single photo ---
 els.exportBtn.addEventListener("click", async () => {
@@ -1259,6 +1395,8 @@ function resetDevelopAndLibraryUI() {
   els.refreshLibraryBtn.disabled = true;
   els.exportLibraryBtn.disabled = true;
   [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn].forEach(el => el.disabled = true);
+  els.aiProposalModal.classList.remove("open");
+  els.aiStatus.textContent = "";
   els.sliders.forEach(row => {
     row.querySelector('input[type=range]').disabled = true;
     row.querySelector('input[type=number]').disabled = true;

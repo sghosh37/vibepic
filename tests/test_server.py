@@ -5,6 +5,8 @@ import numpy as np
 import cv2
 
 from backend.api.server import Handler
+from backend.engine import ai_command
+from backend.api import app_state
 from http.server import ThreadingHTTPServer
 
 TEST_DIR = os.path.join(os.path.dirname(__file__), "output")
@@ -17,6 +19,9 @@ def make_test_image():
     img[:, :] = (60, 90, 120)
     cv2.rectangle(img, (50, 50), (150, 150), (90, 210, 225), -1)
     cv2.imwrite(TEST_IMG, img)
+    sidecar_path = TEST_IMG + ".editstack.json"
+    if os.path.exists(sidecar_path):
+        os.remove(sidecar_path)  # discard any leftover sidecar from a previous run
 
 def call(method, path, body=None):
     url = f"http://127.0.0.1:8756{path}"
@@ -32,6 +37,12 @@ def main():
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
     time.sleep(0.3)
+
+    # /api/load records last_image via app_state.save_app_state() - isolate
+    # the data root so this test never overwrites the user's real
+    # ~/.vibepic-relocated app_state.json.
+    orig_get_data_root = app_state.get_data_root
+    app_state.get_data_root = lambda: os.path.join(TEST_DIR, "test_dataroot")
 
     try:
         print("[1] Loading test image via /api/load ...")
@@ -78,10 +89,17 @@ def main():
         assert len(r2["ops"]) == 2
         print("    OK")
 
-        print("[8] Testing AI stub endpoint (should say not connected) ...")
-        r = call("POST", "/api/ai_command", {"command": "make sky bluer"})
+        print("[8] Testing /api/ai_command not-connected path (Ollama unreachable) ...")
+        # Point at a host with nothing listening rather than relying on Ollama
+        # being absent from this machine - it may well be installed and running.
+        orig_host = ai_command.OLLAMA_HOST
+        ai_command.OLLAMA_HOST = "http://127.0.0.1:1"
+        try:
+            r = call("POST", "/api/ai_command", {"command": "make sky bluer"})
+        finally:
+            ai_command.OLLAMA_HOST = orig_host
         assert r["status"] == "not_connected"
-        print(f"    OK - stub message: \"{r['message']}\"")
+        print(f"    OK - message: \"{r['message']}\"")
 
         print("[9] Exporting full-res render ...")
         export_path = os.path.join(TEST_DIR, "server_test_exported.jpg")
@@ -91,6 +109,7 @@ def main():
 
         print("\n✅ ALL SERVER CHECKS PASSED")
     finally:
+        app_state.get_data_root = orig_get_data_root
         server.shutdown()
 
 if __name__ == "__main__":

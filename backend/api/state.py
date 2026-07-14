@@ -25,12 +25,22 @@ PREVIEW_MAX_DIM = 1400
 # updates the existing op rather than appending a new one each drag event -
 # 7 types today, producing 15 sliders total (transform alone accounts for 7:
 # vertical/horizontal/rotate_deg/aspect/scale/x_offset/y_offset).
-# AI-command-produced ops (recolor_masked, extra hue_target_adjust calls) are
-# NOT singletons - each command becomes its own reviewable history entry.
+# Any of these types can ALSO arrive as an AI-command-produced op (same type,
+# but with source_command set) - those are NOT singletons, each is its own
+# reviewable, removable history entry, coexisting alongside the slider-driven
+# one. See _is_singleton_op below for how the two are told apart.
 SINGLETON_OP_TYPES = {
     "exposure", "white_balance", "contrast", "saturation",
     "shadows_highlights", "sharpen", "transform",
 }
+
+
+def _is_singleton_op(op: EditOp) -> bool:
+    """An op is slider-owned (mutate-in-place) only if its type is singleton,
+    it has no mask, AND it wasn't produced by an AI command - source_command
+    is what distinguishes an AI-proposed exposure change from the regular
+    Exposure slider's op, even though they share the same type."""
+    return op.type in SINGLETON_OP_TYPES and op.mask_ref is None and op.source_command is None
 
 
 class Session:
@@ -43,6 +53,7 @@ class Session:
         self._library_listing: list[str] = []
         self._catalog: dict | None = None
         self._current_rel_path: str | None = None  # set only for library-opened photos
+        self._pending_ai_ops: list[EditOp] | None = None
 
     def reset(self) -> None:
         """Full clean slate - used when the data root is relocated mid-session,
@@ -53,11 +64,27 @@ class Session:
         self._library_listing = []
         self._catalog = None
         self._current_rel_path = None
+        self._pending_ai_ops = None
 
     def load(self, path: str) -> dict:
+        # If a library is loaded and this path falls inside it, its edits
+        # (including AI-command history) live in the catalog, not a sidecar -
+        # this matters most on app restart, where the frontend restores the
+        # library first, then reopens the last photo via this method. Using
+        # the sidecar path unconditionally here would silently show a
+        # library-opened photo as if it had no edits at all.
+        if self.library_root is not None:
+            try:
+                rel_path = os.path.relpath(os.path.normpath(path), os.path.normpath(self.library_root))
+            except ValueError:
+                rel_path = ".."  # different drive on Windows - definitely not inside
+            if not rel_path.startswith("..") and not os.path.isabs(rel_path):
+                return self.open_from_library(rel_path)
+
         self._decoded_full = load_image(path, half_size=True)
         self.stack = EditStack.load(path)  # picks up existing sidecar if present
         self._current_rel_path = None  # ad-hoc browse never writes into a stale catalog
+        self._pending_ai_ops = None  # switching photos discards any unresolved proposal
         app_state.save_app_state(last_image=path)
         return self.state_response()
 
@@ -104,6 +131,7 @@ class Session:
         stack.metadata_overrides = catalog.get_metadata(self._catalog, rel_path)
         self.stack = stack
         self._current_rel_path = rel_path
+        self._pending_ai_ops = None  # switching photos discards any unresolved proposal
         app_state.save_app_state(last_image=abs_path)
         return self.state_response()
 
@@ -126,7 +154,7 @@ class Session:
 
     def upsert_singleton_op(self, op_type: str, params: dict) -> dict:
         self._require_loaded()
-        existing = next((o for o in self.stack.ops if o.type == op_type and o.mask_ref is None), None)
+        existing = next((o for o in self.stack.ops if o.type == op_type and _is_singleton_op(o)), None)
         if existing:
             existing.params = params
         else:
@@ -152,20 +180,53 @@ class Session:
         self._persist_stack()
         return self.state_response()
 
-    def render_preview_b64(self) -> str:
+    def render_preview_b64(self, ops_override: list[EditOp] | None = None) -> str:
+        """ops_override: render this ops list instead of self.stack.ops, without ever
+        mutating self.stack - used for previewing an unconfirmed AI proposal so a
+        concurrent request (ThreadingHTTPServer) can never observe or persist it."""
         self._require_loaded()
         h, w = self._decoded_full.shape[:2]
         scale = min(1.0, PREVIEW_MAX_DIM / max(h, w))
         src = self._decoded_full
         if scale < 1.0:
             src = cv2.resize(src, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
-        rendered = self.stack.render(source_img=src)
+        if ops_override is not None:
+            temp_stack = EditStack(self.stack.source_path)
+            temp_stack.ops = ops_override
+            temp_stack._masks = self.stack._masks
+            rendered = temp_stack.render(source_img=src)
+        else:
+            rendered = self.stack.render(source_img=src)
         out = np.clip(rendered * 255.0, 0, 255).astype(np.uint8)
         bgr = cv2.cvtColor(out, cv2.COLOR_RGB2BGR)
         ok, buf = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, 90])
         if not ok:
             raise RuntimeError("Failed to encode preview")
         return base64.b64encode(buf.tobytes()).decode("ascii")
+
+    # ---- AI command proposals ----
+    def propose_ai_ops(self, ops: list[dict], command: str) -> dict:
+        self._require_loaded()
+        pending = [EditOp.new(o["type"], o["params"], source_command=command) for o in ops]
+        self._pending_ai_ops = pending
+        preview_b64 = self.render_preview_b64(ops_override=self.stack.ops + pending)
+        return {
+            "preview_b64": preview_b64,
+            "ops_preview": [{"type": o.type, "params": o.params} for o in pending],
+        }
+
+    def confirm_ai_ops(self) -> dict:
+        self._require_loaded()
+        if not self._pending_ai_ops:
+            raise RuntimeError("No pending AI edit to confirm")
+        for op in self._pending_ai_ops:
+            self.stack.add(op)
+        self._pending_ai_ops = None
+        self._persist_stack()
+        return self.state_response()
+
+    def reject_ai_ops(self) -> None:
+        self._pending_ai_ops = None
 
     def export(self, out_path: str) -> None:
         self._require_loaded()
@@ -245,7 +306,7 @@ class Session:
                 {
                     "id": o.id, "type": o.type, "params": o.params,
                     "enabled": o.enabled, "source_command": o.source_command,
-                    "is_singleton": o.type in SINGLETON_OP_TYPES and o.mask_ref is None,
+                    "is_singleton": _is_singleton_op(o),
                 }
                 for o in self.stack.ops
             ],
