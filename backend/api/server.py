@@ -97,6 +97,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        # This file changes frequently during development; without an explicit
+        # directive, browsers may serve a stale cached copy on reload and the
+        # UI silently stops matching the actual code - always fetch fresh.
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 

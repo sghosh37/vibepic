@@ -5,16 +5,16 @@
 <title>vibepic</title>
 <style>
   :root {
-    --bg-app: #f5f3ee;
+    --bg-app: #f7f7f7;
     --bg-panel: #ffffff;
-    --bg-elevated: #ece8de;
-    --border: #ddd7c8;
-    --text-primary: #2a251a;
-    --text-secondary: #6b6355;
-    --text-dim: #9b927d;
-    --accent: #c97a2e;
-    --accent-dim: #f0cd9f;
-    --danger: #c1543a;
+    --bg-elevated: #eeeeee;
+    --border: #e0e0e0;
+    --text-primary: #1c1c1c;
+    --text-secondary: #6e6e6e;
+    --text-dim: #a6a6a6;
+    --accent: #c1272d;
+    --accent-dim: #e8b3b5;
+    --danger: #7a1f1f;
     --font-ui: -apple-system, "Segoe UI", system-ui, sans-serif;
     --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
   }
@@ -36,7 +36,7 @@
     border-radius: 4px; padding: 7px 14px; font-size: 13px; cursor: pointer; font-family: var(--font-ui);
   }
   button:hover { border-color: var(--accent-dim); }
-  button.primary { background: var(--accent); color: #1b1409; border-color: var(--accent); font-weight: 600; }
+  button.primary { background: var(--accent); color: #ffffff; border-color: var(--accent); font-weight: 600; }
   button.primary:hover { filter: brightness(1.08); }
   button:disabled { opacity: 0.35; cursor: not-allowed; }
   #path-label, #library-path-label {
@@ -67,7 +67,7 @@
   main { display: flex; flex: 1; min-height: 0; }
   #canvas-area {
     flex: 1; display: flex; align-items: center; justify-content: center;
-    background: #e5e1d3; position: relative; padding: 24px; overflow: hidden;
+    background: #e8e8e8; position: relative; padding: 24px; overflow: hidden;
   }
   #zoom-viewport {
     width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
@@ -95,37 +95,43 @@
   }
   #zoom-level:hover { color: var(--text-primary); }
 
-  #panel { width: 300px; border-left: 1px solid var(--border); background: var(--bg-panel); overflow-y: auto; flex-shrink: 0; }
-  .section { padding: 16px 18px; border-bottom: 1px solid var(--border); }
-  .section-label { font-size: 10px; letter-spacing: 0.1em; color: var(--text-dim); text-transform: uppercase; margin-bottom: 12px; }
+  #panel { width: 280px; border-left: 1px solid var(--border); background: var(--bg-panel); overflow-y: auto; flex-shrink: 0; }
+  .section { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .section-label { font-size: 9px; letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; margin-bottom: 7px; }
 
   .collapsible-header {
     width: 100%; display: flex; justify-content: space-between; align-items: center;
-    padding: 14px 18px; background: none; border: none; border-bottom: 1px solid var(--border);
-    border-radius: 0; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 9px 14px; background: none; border: none; border-bottom: 1px solid var(--border);
+    border-radius: 0; font-size: 10px; letter-spacing: 0.07em; text-transform: uppercase;
     color: var(--text-primary); cursor: pointer; font-family: var(--font-ui); font-weight: 600;
   }
   .collapsible-header:hover { background: var(--bg-elevated); border-color: var(--border); }
-  .collapsible-header .chevron { color: var(--text-dim); transition: transform 0.15s; font-family: var(--font-ui); }
+  .collapsible-header .chevron { color: var(--text-dim); transition: transform 0.15s; font-family: var(--font-ui); font-size: 9px; }
   .collapsible-group:not(.open) .chevron { transform: rotate(-90deg); }
   .collapsible-group:not(.open) .collapsible-body { display: none; }
 
-  .slider-row { margin-bottom: 16px; }
+  /* One-line control: label | slider | value, all in a single flex row - lets
+     many more controls fit in the panel than the old label-above-slider layout. */
+  .slider-row { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
   .slider-row:last-child { margin-bottom: 0; }
+  .slider-row label {
+    font-size: 10.5px; color: var(--text-secondary); width: 60px; flex-shrink: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    cursor: pointer; user-select: none;
+  }
+  .slider-row label:hover { color: var(--text-primary); }
 
-  .color-bands-empty { color: var(--text-dim); font-size: 12px; }
-  .color-band-group { margin-bottom: 20px; }
+  .color-bands-empty { color: var(--text-dim); font-size: 11px; }
+  .color-band-group { margin-bottom: 11px; }
   .color-band-group:last-child { margin-bottom: 0; }
-  .color-band-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-  .color-band-swatch { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; border: 1px solid var(--border); }
-  .color-band-name { font-size: 12px; font-weight: 600; color: var(--text-primary); }
-  .color-band-group .slider-row { margin-bottom: 10px; }
-  .slider-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
-  .slider-head label { font-size: 12px; color: var(--text-secondary); }
+  .color-band-head { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+  .color-band-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; border: 1px solid var(--border); }
+  .color-band-name { font-size: 11px; font-weight: 600; color: var(--text-primary); }
+  .color-band-group .slider-row { margin-bottom: 5px; }
   .val-input {
-    font-family: var(--font-mono); font-size: 12px; color: var(--accent); text-align: right;
-    width: 52px; background: transparent; border: 1px solid transparent; border-radius: 3px;
-    padding: 1px 4px; -moz-appearance: textfield;
+    font-family: var(--font-mono); font-size: 11px; color: var(--accent); text-align: right;
+    width: 38px; flex-shrink: 0; background: transparent; border: 1px solid transparent; border-radius: 3px;
+    padding: 1px 3px; -moz-appearance: textfield;
   }
   .val-input::-webkit-inner-spin-button, .val-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   .val-input:hover:not(:disabled) { border-color: var(--border); }
@@ -133,14 +139,14 @@
   .val-input:disabled { opacity: 0.5; }
 
   input[type=range] {
-    -webkit-appearance: none; width: 100%; height: 4px; border-radius: 2px; outline: none;
+    -webkit-appearance: none; flex: 1; min-width: 0; height: 3px; border-radius: 2px; outline: none;
     background: var(--bg-elevated);
   }
   input[type=range]::-webkit-slider-thumb {
-    -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%;
-    background: var(--accent); cursor: pointer; border: 2px solid var(--bg-panel); margin-top: -4.5px;
+    -webkit-appearance: none; width: 11px; height: 11px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; border: 2px solid var(--bg-panel); margin-top: -4px;
   }
-  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; }
+  input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; }
 
   #ai-bar-wrap { padding: 14px 18px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--bg-panel); flex-shrink: 0; }
   #ai-row { display: flex; gap: 8px; }
@@ -310,44 +316,52 @@
           <div class="section">
             <div class="section-label">Light</div>
             <div class="slider-row" data-op="exposure" data-param="stops">
-              <div class="slider-head"><label>Exposure</label><input type="number" class="val-input" min="-3" max="3" step="0.05" value="0.00" disabled /></div>
+              <label>Exposure</label>
               <input type="range" min="-3" max="3" step="0.05" value="0" disabled />
+              <input type="number" class="val-input" min="-3" max="3" step="0.05" value="0.00" disabled />
             </div>
             <div class="slider-row" data-op="contrast" data-param="amount">
-              <div class="slider-head"><label>Contrast</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <label>Contrast</label>
               <input type="range" min="-100" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled />
             </div>
             <div class="slider-row" data-op="shadows_highlights" data-param="shadow_lift">
-              <div class="slider-head"><label>Shadows</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <label>Shadows</label>
               <input type="range" min="-100" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled />
             </div>
             <div class="slider-row" data-op="shadows_highlights" data-param="highlight_recovery">
-              <div class="slider-head"><label>Highlights</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <label>Highlights</label>
               <input type="range" min="-100" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled />
             </div>
           </div>
 
           <div class="section">
             <div class="section-label">Color</div>
             <div class="slider-row" data-op="white_balance" data-param="temp_shift">
-              <div class="slider-head"><label>Temp</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <label>Temp</label>
               <input type="range" min="-100" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled />
             </div>
             <div class="slider-row" data-op="white_balance" data-param="tint_shift">
-              <div class="slider-head"><label>Tint</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <label>Tint</label>
               <input type="range" min="-100" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled />
             </div>
             <div class="slider-row" data-op="saturation" data-param="amount">
-              <div class="slider-head"><label>Saturation</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <label>Saturation</label>
               <input type="range" min="-100" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled />
             </div>
           </div>
 
           <div class="section">
             <div class="section-label">Detail</div>
             <div class="slider-row" data-op="sharpen" data-param="amount">
-              <div class="slider-head"><label>Sharpen</label><input type="number" class="val-input" min="0" max="100" step="1" value="0" disabled /></div>
+              <label>Sharpen</label>
               <input type="range" min="0" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="0" max="100" step="1" value="0" disabled />
             </div>
           </div>
 
@@ -364,32 +378,39 @@
           <div class="section">
             <div class="section-label">Transform</div>
             <div class="slider-row" data-op="transform" data-param="vertical">
-              <div class="slider-head"><label>Vertical</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <label>Vertical</label>
               <input type="range" min="-100" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled />
             </div>
             <div class="slider-row" data-op="transform" data-param="horizontal">
-              <div class="slider-head"><label>Horizontal</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <label>Horizontal</label>
               <input type="range" min="-100" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled />
             </div>
             <div class="slider-row" data-op="transform" data-param="rotate_deg">
-              <div class="slider-head"><label>Rotate</label><input type="number" class="val-input" min="-45" max="45" step="0.1" value="0.0" disabled /></div>
+              <label>Rotate</label>
               <input type="range" min="-45" max="45" step="0.1" value="0" disabled />
+              <input type="number" class="val-input" min="-45" max="45" step="0.1" value="0.0" disabled />
             </div>
             <div class="slider-row" data-op="transform" data-param="aspect">
-              <div class="slider-head"><label>Aspect</label><input type="number" class="val-input" min="-90" max="90" step="1" value="0" disabled /></div>
+              <label>Aspect</label>
               <input type="range" min="-90" max="90" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-90" max="90" step="1" value="0" disabled />
             </div>
             <div class="slider-row" data-op="transform" data-param="scale">
-              <div class="slider-head"><label>Scale</label><input type="number" class="val-input" min="-50" max="100" step="1" value="0" disabled /></div>
+              <label>Scale</label>
               <input type="range" min="-50" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-50" max="100" step="1" value="0" disabled />
             </div>
             <div class="slider-row" data-op="transform" data-param="x_offset">
-              <div class="slider-head"><label>X Offset</label><input type="number" class="val-input" min="-50" max="50" step="1" value="0" disabled /></div>
+              <label>X Offset</label>
               <input type="range" min="-50" max="50" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-50" max="50" step="1" value="0" disabled />
             </div>
             <div class="slider-row" data-op="transform" data-param="y_offset">
-              <div class="slider-head"><label>Y Offset</label><input type="number" class="val-input" min="-50" max="50" step="1" value="0" disabled /></div>
+              <label>Y Offset</label>
               <input type="range" min="-50" max="50" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-50" max="50" step="1" value="0" disabled />
             </div>
           </div>
         </div>
@@ -662,18 +683,21 @@ function renderColorBands(bands) {
         <div class="color-band-name">${escapeHtml(band.name)}</div>
       </div>
       <div class="slider-row" data-hue="${band.hue_deg}" data-band-name="${escapeHtml(band.name)}" data-field="saturation_delta">
-        <div class="slider-head"><label>Saturation</label><input type="number" class="val-input" min="-100" max="100" step="1" value="${band.saturation_delta}" /></div>
+        <label>Saturation</label>
         <input type="range" min="-100" max="100" step="1" value="${band.saturation_delta}" />
+        <input type="number" class="val-input" min="-100" max="100" step="1" value="${band.saturation_delta}" />
       </div>
       <div class="slider-row" data-hue="${band.hue_deg}" data-band-name="${escapeHtml(band.name)}" data-field="luminance_delta">
-        <div class="slider-head"><label>Luminance</label><input type="number" class="val-input" min="-100" max="100" step="1" value="${band.luminance_delta}" /></div>
+        <label>Luminance</label>
         <input type="range" min="-100" max="100" step="1" value="${band.luminance_delta}" />
+        <input type="number" class="val-input" min="-100" max="100" step="1" value="${band.luminance_delta}" />
       </div>`;
     els.colorMixerBody.appendChild(group);
 
     group.querySelectorAll(".slider-row").forEach(row => {
       const rangeInput = row.querySelector('input[type=range]');
       const valInput = row.querySelector('input[type=number]');
+      const label = row.querySelector('label');
       updateTrackFill(rangeInput);
 
       const commit = (value) => {
@@ -706,6 +730,8 @@ function renderColorBands(bands) {
         commit(parsed);
       });
       valInput.addEventListener("keydown", e => { if (e.key === "Enter") valInput.blur(); });
+      label.title = "Click to reset";
+      label.addEventListener("click", () => commit(0));
     });
   });
 }
@@ -769,6 +795,10 @@ els.sliders.forEach(row => {
   }
   valInput.addEventListener("change", commitFromTextbox);
   valInput.addEventListener("keydown", e => { if (e.key === "Enter") valInput.blur(); });
+
+  const label = row.querySelector("label");
+  label.title = "Click to reset";
+  label.addEventListener("click", () => commitSliderValue(row, 0));
 });
 
 // --- transform: 7 co-dependent params gathered and sent together on every
@@ -830,6 +860,10 @@ transformSliderRows.forEach(row => {
       commitTransform();
     }, { passive: false });
   }
+
+  const label = row.querySelector("label");
+  label.title = "Click to reset";
+  label.addEventListener("click", () => { updateRowDisplay(0); commitTransform(); });
 });
 
 // --- collapsible groups: simple 2-way accordion (open one, close the other) ---
