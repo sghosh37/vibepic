@@ -57,17 +57,42 @@ def load_image(path: str, half_size: bool = False) -> np.ndarray:
 
 
 def save_image(img: np.ndarray, path: str, quality: int = 95,
-               exif_overrides: dict | None = None) -> None:
-    """Save float32 RGB [0, 1] to a standard output format (jpg/png/tiff)."""
-    out = np.clip(img * 255.0, 0, 255).astype(np.uint8)
-    bgr = cv2.cvtColor(out, cv2.COLOR_RGB2BGR)
+               exif_overrides: dict | None = None, bit_depth: int = 8) -> None:
+    """Save float32 RGB [0, 1] to a standard output format (jpg/png/tiff).
+
+    bit_depth=16 is TIFF-only (Photoshop/Lightroom-compatible full-precision
+    export) - the caller is responsible for pairing it with a .tif/.tiff path;
+    this just asserts that pairing rather than silently writing a broken file.
+    """
     ext = os.path.splitext(path)[1].lower()
+    if bit_depth == 16:
+        assert ext in (".tif", ".tiff"), f"bit_depth=16 requires a .tif/.tiff path, got {path}"
+        out = np.clip(img * 65535.0, 0, 65535).astype(np.uint16)
+    else:
+        out = np.clip(img * 255.0, 0, 255).astype(np.uint8)
+    bgr = cv2.cvtColor(out, cv2.COLOR_RGB2BGR)
     params = [cv2.IMWRITE_JPEG_QUALITY, quality] if ext in (".jpg", ".jpeg") else []
     ok = cv2.imwrite(path, bgr, params)
     if not ok:
         raise IOError(f"Failed to write image: {path}")
 
-    if exif_overrides:
+    if exif_overrides and bit_depth != 16:
+        # Pillow has no native 3-channel 16-bit mode - round-tripping a 16-bit
+        # TIFF through metadata.apply_overrides (open/load/save via Pillow)
+        # would silently corrupt/truncate the pixel data, so metadata writes
+        # are skipped entirely for 16-bit exports.
         from . import metadata  # deferred: avoids decoder<->metadata<->library import cycle
         if metadata.is_metadata_editable(path):
             metadata.apply_overrides(path, exif_overrides)
+
+
+def resize_to_fit(img: np.ndarray, target_w: int, target_h: int) -> np.ndarray:
+    """Scale img to fit within target_w x target_h, preserving aspect ratio -
+    the whole photo is always kept (no cropping). Never upscales beyond the
+    source's native resolution."""
+    h, w = img.shape[:2]
+    scale = min(target_w / w, target_h / h)
+    if scale >= 1.0:
+        return img
+    new_w, new_h = max(1, round(w * scale)), max(1, round(h * scale))
+    return cv2.resize(img, (new_w, new_h), interpolation=cv2.INTER_AREA)

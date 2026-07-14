@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 import cv2
 import numpy as np
 
-from backend.engine.decoder import load_image
+from backend.engine.decoder import load_image, is_raw, resize_to_fit, save_image
 from backend.engine.edit_stack import EditStack, EditOp
 from backend.engine import library, catalog
 from backend.api import app_state
@@ -228,13 +228,30 @@ class Session:
     def reject_ai_ops(self) -> None:
         self._pending_ai_ops = None
 
-    def export(self, out_path: str) -> None:
+    def get_export_dimensions(self) -> dict:
+        """True export resolution, derived from the already-decoded
+        _decoded_full (interactive preview) rather than a second decode:
+        non-RAW sources are already full resolution there (half_size is
+        ignored for non-RAW in decoder.load_image); RAW sources are exactly
+        half_size, so doubled - both already correctly orientation-rotated,
+        matching what a real export will produce. For RAW this is a display
+        estimate (half-size sensor binning isn't always exactly half) - the
+        real full decode at actual export time determines the exact count."""
+        self._require_loaded()
+        h, w = self._decoded_full.shape[:2]
+        if is_raw(self.stack.source_path):
+            w, h = w * 2, h * 2
+        return {"width": int(w), "height": int(h)}
+
+    def export(self, out_path: str, bit_depth: int = 8,
+               target_size: tuple[int, int] | None = None) -> None:
         self._require_loaded()
         # Fresh full-quality decode from disk - never reuse the fast/half_size
         # decode cached in _decoded_full, which is preview-resolution only.
         rendered = self.stack.render()
-        from backend.engine.decoder import save_image
-        save_image(rendered, out_path, exif_overrides=self.stack.metadata_overrides)
+        if target_size is not None:
+            rendered = resize_to_fit(rendered, *target_size)
+        save_image(rendered, out_path, exif_overrides=self.stack.metadata_overrides, bit_depth=bit_depth)
 
     # ---- metadata ----
     def get_metadata_context(self) -> dict:

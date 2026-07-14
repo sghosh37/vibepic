@@ -73,6 +73,29 @@ def open_native_folder_dialog() -> str | None:
     return path or None
 
 
+def open_native_save_dialog(default_ext: str, initial_filename: str) -> str | None:
+    """Native OS save-file picker via tkinter, used by the export dialog."""
+    _fix_tcl_tk_env()
+    import tkinter as tk
+    from tkinter import filedialog
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    path = filedialog.asksaveasfilename(
+        title="Export photo as",
+        defaultextension=default_ext,
+        initialfile=initial_filename,
+        filetypes=[
+            ("JPEG", "*.jpg *.jpeg"),
+            ("PNG", "*.png"),
+            ("TIFF", "*.tif *.tiff"),
+            ("All files", "*.*"),
+        ],
+    )
+    root.destroy()
+    return path or None
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass  # keep console quiet; comment out to debug
@@ -119,6 +142,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(session.get_metadata_context())
             elif self.path == "/api/color_bands":
                 self._send_json(session.get_color_bands())
+            elif self.path == "/api/export/dimensions":
+                self._send_json(session.get_export_dimensions())
             else:
                 self._send_json({"error": "not found"}, 404)
         except Exception as e:
@@ -169,8 +194,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"status": "ok"})
 
             elif self.path == "/api/export":
-                session.export(body["path"])
+                target_size = tuple(body["target_size"]) if body.get("target_size") else None
+                session.export(body["path"], bit_depth=body.get("bit_depth", 8), target_size=target_size)
                 self._send_json({"status": "ok", "path": body["path"]})
+
+            elif self.path == "/api/browse_save":
+                path = open_native_save_dialog(body["default_ext"], body["initial_filename"])
+                self._send_json({"path": path})
 
             elif self.path == "/api/browse_folder":
                 self._send_json({"path": open_native_folder_dialog()})
