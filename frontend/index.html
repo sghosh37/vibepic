@@ -99,6 +99,17 @@
   .section { padding: 16px 18px; border-bottom: 1px solid var(--border); }
   .section-label { font-size: 10px; letter-spacing: 0.1em; color: var(--text-dim); text-transform: uppercase; margin-bottom: 12px; }
 
+  .collapsible-header {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 18px; background: none; border: none; border-bottom: 1px solid var(--border);
+    border-radius: 0; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--text-primary); cursor: pointer; font-family: var(--font-ui); font-weight: 600;
+  }
+  .collapsible-header:hover { background: var(--bg-elevated); border-color: var(--border); }
+  .collapsible-header .chevron { color: var(--text-dim); transition: transform 0.15s; font-family: var(--font-ui); }
+  .collapsible-group:not(.open) .chevron { transform: rotate(-90deg); }
+  .collapsible-group:not(.open) .collapsible-body { display: none; }
+
   .slider-row { margin-bottom: 16px; }
   .slider-row:last-child { margin-bottom: 0; }
 
@@ -293,53 +304,95 @@
     </div>
 
     <div id="panel">
-      <div class="section">
-        <div class="section-label">Light</div>
-        <div class="slider-row" data-op="exposure" data-param="stops">
-          <div class="slider-head"><label>Exposure</label><input type="number" class="val-input" min="-3" max="3" step="0.05" value="0.00" disabled /></div>
-          <input type="range" min="-3" max="3" step="0.05" value="0" disabled />
-        </div>
-        <div class="slider-row" data-op="contrast" data-param="amount">
-          <div class="slider-head"><label>Contrast</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
-          <input type="range" min="-100" max="100" step="1" value="0" disabled />
-        </div>
-        <div class="slider-row" data-op="shadows_highlights" data-param="shadow_lift">
-          <div class="slider-head"><label>Shadows</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
-          <input type="range" min="-100" max="100" step="1" value="0" disabled />
-        </div>
-        <div class="slider-row" data-op="shadows_highlights" data-param="highlight_recovery">
-          <div class="slider-head"><label>Highlights</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
-          <input type="range" min="-100" max="100" step="1" value="0" disabled />
+      <div class="collapsible-group open" data-group="light-color">
+        <button class="collapsible-header" type="button"><span>Light &amp; Color</span><span class="chevron">▾</span></button>
+        <div class="collapsible-body">
+          <div class="section">
+            <div class="section-label">Light</div>
+            <div class="slider-row" data-op="exposure" data-param="stops">
+              <div class="slider-head"><label>Exposure</label><input type="number" class="val-input" min="-3" max="3" step="0.05" value="0.00" disabled /></div>
+              <input type="range" min="-3" max="3" step="0.05" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="contrast" data-param="amount">
+              <div class="slider-head"><label>Contrast</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <input type="range" min="-100" max="100" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="shadows_highlights" data-param="shadow_lift">
+              <div class="slider-head"><label>Shadows</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <input type="range" min="-100" max="100" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="shadows_highlights" data-param="highlight_recovery">
+              <div class="slider-head"><label>Highlights</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <input type="range" min="-100" max="100" step="1" value="0" disabled />
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-label">Color</div>
+            <div class="slider-row" data-op="white_balance" data-param="temp_shift">
+              <div class="slider-head"><label>Temp</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <input type="range" min="-100" max="100" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="white_balance" data-param="tint_shift">
+              <div class="slider-head"><label>Tint</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <input type="range" min="-100" max="100" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="saturation" data-param="amount">
+              <div class="slider-head"><label>Saturation</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <input type="range" min="-100" max="100" step="1" value="0" disabled />
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-label">Detail</div>
+            <div class="slider-row" data-op="sharpen" data-param="amount">
+              <div class="slider-head"><label>Sharpen</label><input type="number" class="val-input" min="0" max="100" step="1" value="0" disabled /></div>
+              <input type="range" min="0" max="100" step="1" value="0" disabled />
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-label">Color Mixer</div>
+            <div id="color-mixer-body"><div class="color-bands-empty">Open a photo to detect its colors</div></div>
+          </div>
         </div>
       </div>
 
-      <div class="section">
-        <div class="section-label">Color</div>
-        <div class="slider-row" data-op="white_balance" data-param="temp_shift">
-          <div class="slider-head"><label>Temp</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
-          <input type="range" min="-100" max="100" step="1" value="0" disabled />
+      <div class="collapsible-group" data-group="transform">
+        <button class="collapsible-header" type="button"><span>Transform</span><span class="chevron">▾</span></button>
+        <div class="collapsible-body">
+          <div class="section">
+            <div class="section-label">Transform</div>
+            <div class="slider-row" data-op="transform" data-param="vertical">
+              <div class="slider-head"><label>Vertical</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <input type="range" min="-100" max="100" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="transform" data-param="horizontal">
+              <div class="slider-head"><label>Horizontal</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
+              <input type="range" min="-100" max="100" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="transform" data-param="rotate_deg">
+              <div class="slider-head"><label>Rotate</label><input type="number" class="val-input" min="-45" max="45" step="0.1" value="0.0" disabled /></div>
+              <input type="range" min="-45" max="45" step="0.1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="transform" data-param="aspect">
+              <div class="slider-head"><label>Aspect</label><input type="number" class="val-input" min="-90" max="90" step="1" value="0" disabled /></div>
+              <input type="range" min="-90" max="90" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="transform" data-param="scale">
+              <div class="slider-head"><label>Scale</label><input type="number" class="val-input" min="-50" max="100" step="1" value="0" disabled /></div>
+              <input type="range" min="-50" max="100" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="transform" data-param="x_offset">
+              <div class="slider-head"><label>X Offset</label><input type="number" class="val-input" min="-50" max="50" step="1" value="0" disabled /></div>
+              <input type="range" min="-50" max="50" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="transform" data-param="y_offset">
+              <div class="slider-head"><label>Y Offset</label><input type="number" class="val-input" min="-50" max="50" step="1" value="0" disabled /></div>
+              <input type="range" min="-50" max="50" step="1" value="0" disabled />
+            </div>
+          </div>
         </div>
-        <div class="slider-row" data-op="white_balance" data-param="tint_shift">
-          <div class="slider-head"><label>Tint</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
-          <input type="range" min="-100" max="100" step="1" value="0" disabled />
-        </div>
-        <div class="slider-row" data-op="saturation" data-param="amount">
-          <div class="slider-head"><label>Saturation</label><input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled /></div>
-          <input type="range" min="-100" max="100" step="1" value="0" disabled />
-        </div>
-      </div>
-
-      <div class="section">
-        <div class="section-label">Detail</div>
-        <div class="slider-row" data-op="sharpen" data-param="amount">
-          <div class="slider-head"><label>Sharpen</label><input type="number" class="val-input" min="0" max="100" step="1" value="0" disabled /></div>
-          <input type="range" min="0" max="100" step="1" value="0" disabled />
-        </div>
-      </div>
-
-      <div class="section">
-        <div class="section-label">Color Mixer</div>
-        <div id="color-mixer-body"><div class="color-bands-empty">Open a photo to detect its colors</div></div>
       </div>
     </div>
   </main>
@@ -547,7 +600,7 @@ function renderSlidersFromOps() {
     const valInput = row.querySelector('input[type=number]');
     const v = op ? (op.params[param] ?? 0) : 0;
     input.value = v;
-    valInput.value = Number(v).toFixed(param === "stops" ? 2 : 0);
+    valInput.value = Number(v).toFixed(param === "stops" ? 2 : param === "rotate_deg" ? 1 : 0);
     updateTrackFill(input);
   });
 }
@@ -679,7 +732,7 @@ function commitSliderValue(row, value) {
   const clamped = Math.min(max, Math.max(min, value));
 
   rangeInput.value = clamped;
-  valInput.value = clamped.toFixed(param === "stops" ? 2 : 0);
+  valInput.value = clamped.toFixed(param === "stops" ? 2 : param === "rotate_deg" ? 1 : 0);
   updateTrackFill(rangeInput);
 
   clearTimeout(debounceTimer);
@@ -697,6 +750,8 @@ function commitSliderValue(row, value) {
 }
 
 els.sliders.forEach(row => {
+  if (row.dataset.op === "transform") return; // transform has 7 co-dependent params, not 2 - handled separately below
+
   const rangeInput = row.querySelector('input[type=range]');
   const valInput = row.querySelector('input[type=number]');
 
@@ -714,6 +769,77 @@ els.sliders.forEach(row => {
   }
   valInput.addEventListener("change", commitFromTextbox);
   valInput.addEventListener("keydown", e => { if (e.key === "Enter") valInput.blur(); });
+});
+
+// --- transform: 7 co-dependent params gathered and sent together on every
+// change, unlike the 2-param "partner" pattern above (mirrors how Color
+// Mixer's renderColorBands also needs its own wiring for the same reason) ---
+const transformSliderRows = els.sliders.filter(r => r.dataset.op === "transform");
+let transformDebounceTimer = null;
+
+function gatherTransformParams() {
+  const params = {};
+  transformSliderRows.forEach(row => {
+    params[row.dataset.param] = parseFloat(row.querySelector('input[type=range]').value);
+  });
+  return params;
+}
+
+function commitTransform() {
+  clearTimeout(transformDebounceTimer);
+  transformDebounceTimer = setTimeout(async () => {
+    const data = await post("/api/adjust", { type: "transform", params: gatherTransformParams() });
+    state.ops = data.ops;
+    els.previewImg.src = "data:image/jpeg;base64," + data.preview_b64;
+  }, 120);
+}
+
+transformSliderRows.forEach(row => {
+  const rangeInput = row.querySelector('input[type=range]');
+  const valInput = row.querySelector('input[type=number]');
+
+  function updateRowDisplay(value) {
+    const min = parseFloat(rangeInput.min), max = parseFloat(rangeInput.max);
+    const clamped = Math.min(max, Math.max(min, value));
+    rangeInput.value = clamped;
+    valInput.value = clamped.toFixed(row.dataset.param === "rotate_deg" ? 1 : 0);
+    updateTrackFill(rangeInput);
+    return clamped;
+  }
+
+  rangeInput.addEventListener("input", () => {
+    updateRowDisplay(parseFloat(rangeInput.value));
+    commitTransform();
+  });
+  valInput.addEventListener("change", () => {
+    const parsed = parseFloat(valInput.value);
+    if (Number.isNaN(parsed)) { valInput.value = rangeInput.value; return; }
+    updateRowDisplay(parsed);
+    commitTransform();
+  });
+  valInput.addEventListener("keydown", e => { if (e.key === "Enter") valInput.blur(); });
+
+  // Scale: scroll to adjust, matching the image zoom's own scroll-up-to-increase convention.
+  if (row.dataset.param === "scale") {
+    const SCALE_WHEEL_STEP = 2;
+    row.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const current = parseFloat(rangeInput.value);
+      const delta = e.deltaY < 0 ? SCALE_WHEEL_STEP : -SCALE_WHEEL_STEP;
+      updateRowDisplay(current + delta);
+      commitTransform();
+    }, { passive: false });
+  }
+});
+
+// --- collapsible groups: simple 2-way accordion (open one, close the other) ---
+document.querySelectorAll(".collapsible-header").forEach(header => {
+  header.addEventListener("click", () => {
+    const group = header.closest(".collapsible-group");
+    const wasOpen = group.classList.contains("open");
+    document.querySelectorAll(".collapsible-group").forEach(g => g.classList.remove("open"));
+    if (!wasOpen) group.classList.add("open");
+  });
 });
 
 // --- browse / load single photo ---

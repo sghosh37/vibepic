@@ -21,13 +21,15 @@ from backend.api import app_state
 
 PREVIEW_MAX_DIM = 1400
 
-# The 8 "global slider" op types are singletons in the stack: moving a slider
-# updates the existing op rather than appending a new one each drag event.
+# These "global slider" op types are singletons in the stack: moving a slider
+# updates the existing op rather than appending a new one each drag event -
+# 7 types today, producing 15 sliders total (transform alone accounts for 7:
+# vertical/horizontal/rotate_deg/aspect/scale/x_offset/y_offset).
 # AI-command-produced ops (recolor_masked, extra hue_target_adjust calls) are
 # NOT singletons - each command becomes its own reviewable history entry.
 SINGLETON_OP_TYPES = {
     "exposure", "white_balance", "contrast", "saturation",
-    "shadows_highlights", "sharpen",
+    "shadows_highlights", "sharpen", "transform",
 }
 
 
