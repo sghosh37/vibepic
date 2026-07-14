@@ -101,6 +101,83 @@ def sharpen(img: np.ndarray, amount: float) -> np.ndarray:
     return np.clip(img + (img - blurred) * (amount / 50.0), 0.0, 1.0)
 
 
+def _vertical_keystone_matrix(w: float, h: float, vertical: float) -> np.ndarray:
+    """Center-pivoted trapezoid correcting top/bottom convergence (e.g. a tall
+    building leaning inward toward the top). Positive vertical widens the top
+    edge and narrows the bottom edge, symmetrically around the canvas center."""
+    v = max(-100.0, min(100.0, vertical)) / 100.0
+    shift = v * w * 0.4
+    half = shift / 2.0
+    src = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
+    dst = np.float32([[-half, 0], [w + half, 0], [w - half, h], [half, h]])
+    return cv2.getPerspectiveTransform(src, dst)
+
+
+def _horizontal_keystone_matrix(w: float, h: float, horizontal: float) -> np.ndarray:
+    """Center-pivoted trapezoid correcting left/right convergence (e.g. a wall
+    photographed at an angle). Positive horizontal widens the left edge and
+    narrows the right edge, symmetrically around the canvas center - sign
+    verified empirically to reduce convergence, matching _vertical_keystone_matrix's
+    "positive = correction" convention (a raw derivation gave the opposite
+    sign for this axis; negated here after confirming against a synthetic
+    converging-lines test)."""
+    hh = max(-100.0, min(100.0, horizontal)) / 100.0
+    shift = -hh * h * 0.4
+    half = shift / 2.0
+    src = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
+    dst = np.float32([[0, half], [w, -half], [w, h + half], [0, h - half]])
+    return cv2.getPerspectiveTransform(src, dst)
+
+
+def transform(img: np.ndarray, vertical: float = 0.0, horizontal: float = 0.0,
+              rotate_deg: float = 0.0, aspect: float = 0.0, scale: float = 0.0,
+              x_offset: float = 0.0, y_offset: float = 0.0) -> np.ndarray:
+    """
+    Combined geometric transform: keystone (perspective) correction, rotate,
+    aspect stretch, scale, and pan - resampled in a single warp rather than
+    chaining separate ones, to avoid compounding interpolation blur.
+
+    vertical/horizontal: -100..100, keystone correction (see the two matrix
+      helpers above) for converging verticals/horizontals from camera tilt.
+    rotate_deg: rotation angle in degrees, pivoted on the canvas center.
+    aspect: -90..90, stretches width vs height around the 100% baseline.
+    scale: delta from neutral, matching this file's existing convention
+      (0 = no change / 100%, e.g. contrast's `1.0 + amount/100.0`).
+    x_offset/y_offset: -100..100, pan as a percentage of image dimension.
+
+    Output canvas stays the same (h, w) as input - content moves/scales
+    within it; exposed areas fill black. This is a live preview control, not
+    a crop-to-fit.
+    """
+    h, w = img.shape[:2]
+    cx, cy = w / 2.0, h / 2.0
+
+    aspect_c = max(-90.0, min(90.0, aspect))
+    ax = 1.0 + aspect_c / 200.0
+    ay = 1.0 - aspect_c / 200.0
+    s = 1.0 + scale / 100.0
+    sx, sy = ax * s, ay * s
+    theta = np.radians(rotate_deg)
+    cos_t, sin_t = np.cos(theta), np.sin(theta)
+    M_affine = np.array([
+        [cos_t * sx, -sin_t * sy, 0.0],
+        [sin_t * sx,  cos_t * sy, 0.0],
+        [0.0, 0.0, 1.0],
+    ], dtype=np.float32)
+    M_affine[0, 2] = cx - M_affine[0, 0] * cx - M_affine[0, 1] * cy + (x_offset / 100.0) * w
+    M_affine[1, 2] = cy - M_affine[1, 0] * cx - M_affine[1, 1] * cy + (y_offset / 100.0) * h
+
+    M_v = _vertical_keystone_matrix(w, h, vertical)
+    M_h = _horizontal_keystone_matrix(w, h, horizontal)
+    # Keystone corrects the raw photo's converging lines first; rotate/aspect/
+    # scale/offset reframes the corrected result afterward - keystone innermost.
+    M = M_affine @ M_h @ M_v
+
+    out = cv2.warpPerspective(img, M, (w, h), flags=cv2.INTER_LINEAR,
+                               borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0))
+    return np.clip(out, 0.0, 1.0)
+
+
 # Registry: maps op "type" string (used in sidecar JSON + Claude tool schema) to function
 OP_REGISTRY = {
     "exposure": exposure,
@@ -111,4 +188,5 @@ OP_REGISTRY = {
     "recolor_masked": recolor_masked,
     "shadows_highlights": shadows_highlights,
     "sharpen": sharpen,
+    "transform": transform,
 }
