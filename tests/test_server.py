@@ -1,5 +1,6 @@
 import sys, os, threading, time, json, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.stdout.reconfigure(encoding="utf-8")  # some Windows consoles default to cp1252, which can't print ✅
 
 import numpy as np
 import cv2

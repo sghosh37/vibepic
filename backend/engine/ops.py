@@ -101,6 +101,38 @@ def sharpen(img: np.ndarray, amount: float) -> np.ndarray:
     return np.clip(img + (img - blurred) * (amount / 50.0), 0.0, 1.0)
 
 
+def _focus_mask(img: np.ndarray) -> np.ndarray:
+    """Per-pixel estimate of local 'in-focus-ness', 0..1: high where the image
+    already has fine, high-frequency detail (an in-focus subject), low where
+    it's smooth (an out-of-focus/bokeh background or a flat surface). Uses
+    local variance of a Laplacian response as the focus measure - a standard
+    autofocus/focus-detection technique, since a sharp edge produces large,
+    spatially-varying Laplacian values while a blurred region produces small,
+    nearly-constant ones. Percentile-normalized (10th-90th) rather than
+    min/max so a few extreme outlier pixels can't compress the whole mask."""
+    gray = cv2.cvtColor(img.astype(np.float32), cv2.COLOR_RGB2GRAY)
+    lap = cv2.Laplacian(gray, cv2.CV_32F, ksize=3)
+    local_mean = cv2.blur(lap, (15, 15))
+    local_sq_mean = cv2.blur(lap * lap, (15, 15))
+    local_var = np.clip(local_sq_mean - local_mean * local_mean, 0.0, None)
+    lo, hi = (float(x) for x in np.percentile(local_var, [10, 90]))
+    mask = np.clip((local_var - lo) / max(hi - lo, 1e-6), 0.0, 1.0).astype(np.float32)
+    return mask[..., None]  # broadcast over RGB channels
+
+
+def focus_sharpen(img: np.ndarray, amount: float) -> np.ndarray:
+    """amount: 0..100. Like sharpen(), but weighted by _focus_mask so it only
+    strengthens detail that's already in focus - an out-of-focus background
+    (shallow depth of field) is left alone instead of picking up sharpening
+    haloes/noise it was never meant to have."""
+    if amount <= 0:
+        return img
+    blurred = cv2.GaussianBlur(img, (0, 0), sigmaX=2.0)
+    sharpened = img + (img - blurred) * (amount / 50.0)
+    mask = _focus_mask(img)
+    return np.clip(img + (sharpened - img) * mask, 0.0, 1.0)
+
+
 def _vertical_keystone_matrix(w: float, h: float, vertical: float) -> np.ndarray:
     """Center-pivoted trapezoid correcting top/bottom convergence (e.g. a tall
     building leaning inward toward the top). Positive vertical widens the top
@@ -188,5 +220,6 @@ OP_REGISTRY = {
     "recolor_masked": recolor_masked,
     "shadows_highlights": shadows_highlights,
     "sharpen": sharpen,
+    "focus_sharpen": focus_sharpen,
     "transform": transform,
 }

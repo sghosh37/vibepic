@@ -31,7 +31,7 @@ PREVIEW_MAX_DIM = 1400
 # one. See _is_singleton_op below for how the two are told apart.
 SINGLETON_OP_TYPES = {
     "exposure", "white_balance", "contrast", "saturation",
-    "shadows_highlights", "sharpen", "transform",
+    "shadows_highlights", "sharpen", "focus_sharpen", "transform",
 }
 
 

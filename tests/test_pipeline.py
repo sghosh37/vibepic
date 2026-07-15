@@ -8,6 +8,7 @@ the non-destructive round-trip works.
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.stdout.reconfigure(encoding="utf-8")  # some Windows consoles default to cp1252, which can't print ✅
 
 import numpy as np
 import cv2
@@ -96,6 +97,36 @@ def main():
     checks_passed &= blue_ok
     print(f"[9] Blue patch saturation delta (isolated op): {diff:.5f} "
           f"({'correctly isolated ✅' if blue_ok else 'LEAKED into other hues ❌'})")
+
+    # --- focus_sharpen: sharp region gets sharpened, an out-of-focus (bokeh-like)
+    # region is left alone even where plain sharpen() would visibly amplify its noise ---
+    from backend.engine.ops import focus_sharpen, sharpen as plain_sharpen
+    fh, fw = 200, 400
+    rng = np.random.default_rng(7)
+    focus_img = np.zeros((fh, fw, 3), dtype=np.float32)
+    checker = ((np.indices((fh, fw)).sum(axis=0) // 8) % 2).astype(np.float32)
+    for c in range(3):
+        focus_img[:, :, c] = checker
+    focus_img = cv2.GaussianBlur(focus_img, (0, 0), sigmaX=0.6)
+    focus_img[:, 250:] = cv2.GaussianBlur(focus_img[:, 250:].copy(), (0, 0), sigmaX=3.0)
+    focus_img += rng.normal(0, 0.01, focus_img.shape).astype(np.float32)
+    focus_img = np.clip(focus_img, 0.0, 1.0)
+
+    plain_out = plain_sharpen(focus_img, amount=80)
+    focus_out = focus_sharpen(focus_img, amount=80)
+    assert focus_out.dtype == np.float32, f"focus_sharpen must preserve float32, got {focus_out.dtype}"
+
+    plain_blur_change = float(np.abs(plain_out[:, 250:] - focus_img[:, 250:]).mean())
+    focus_blur_change = float(np.abs(focus_out[:, 250:] - focus_img[:, 250:]).mean())
+    focus_sharp_change = float(np.abs(focus_out[:, :150] - focus_img[:, :150]).mean())
+
+    bokeh_protected = focus_blur_change < plain_blur_change / 5  # plain sharpen affects it far more
+    subject_still_sharpened = focus_sharp_change > 0.02  # meaningfully changed, not a no-op
+    checks_passed &= bokeh_protected and subject_still_sharpened
+    print(f"[10] focus_sharpen: blurred bg change {focus_blur_change:.5f} vs plain sharpen's "
+          f"{plain_blur_change:.5f} ({'protected ✅' if bokeh_protected else 'NOT protected ❌'}); "
+          f"in-focus region change {focus_sharp_change:.5f} "
+          f"({'sharpened ✅' if subject_still_sharpened else 'FAILED to sharpen ❌'})")
 
     if checks_passed:
         print("\n✅ ALL CHECKS PASSED — engine core is working correctly.")

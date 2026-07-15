@@ -159,7 +159,25 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "adjust_sharpen",
-            "description": "Sharpen the image. Use for 'sharper'/'crisper'/'less soft'.",
+            "description": "Sharpen the whole image uniformly. Use for 'sharper'/'crisper'/'less soft' "
+                            "when the request implies the whole frame, not just the subject.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "amount": {"type": "number", "description": "0..100."},
+                },
+                "required": ["amount"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "adjust_focus_sharpen",
+            "description": "Sharpen only the part of the photo that's already in focus, leaving an "
+                            "out-of-focus background untouched. Use for 'sharpen the subject', "
+                            "'make the focused part crisper', 'sharpen without affecting the "
+                            "background/bokeh'.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -211,6 +229,7 @@ TOOL_TO_OP_TYPE = {
     "adjust_color": "hue_target_adjust",
     "adjust_shadows_highlights": "shadows_highlights",
     "adjust_sharpen": "sharpen",
+    "adjust_focus_sharpen": "focus_sharpen",
     "adjust_transform": "transform",
 }
 
@@ -301,7 +320,7 @@ SYSTEM_PROMPT = (
 _LABELS = {
     "exposure": "exposure", "white_balance": "white balance", "contrast": "contrast",
     "saturation": "saturation", "hue_target_adjust": "color", "shadows_highlights": "shadows/highlights",
-    "sharpen": "sharpening", "transform": "transform",
+    "sharpen": "sharpening", "focus_sharpen": "focus sharpening", "transform": "transform",
 }
 
 

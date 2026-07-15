@@ -14,6 +14,7 @@ present in the pixel data (1400 pixels nearest that hue) but scored only
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.stdout.reconfigure(encoding="utf-8")  # some Windows consoles default to cp1252, which can't print ✅
 
 import numpy as np
 import cv2
