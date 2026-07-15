@@ -111,7 +111,7 @@ class EditStack:
                 mask = self._masks.get(op.mask_ref)
                 if mask is None:
                     raise ValueError(f"Mask '{op.mask_ref}' referenced but not loaded/cached")
-                if max_dim is not None and mask.shape[:2] != img.shape[:2]:
+                if mask.shape[:2] != img.shape[:2]:
                     import cv2
                     mask = cv2.resize(mask, (img.shape[1], img.shape[0]), interpolation=cv2.INTER_LINEAR)
                 kwargs["mask"] = mask

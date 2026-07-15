@@ -46,22 +46,29 @@ def thumbnail_bytes(abs_path: str, max_dim: int = 320) -> bytes:
     if ext in RAW_EXTENSIONS:
         if not RAWPY_AVAILABLE:
             raise RuntimeError("rawpy is not installed")
-        with rawpy.imread(abs_path) as raw:
-            try:
-                thumb = raw.extract_thumb()
-                if thumb.format == rawpy.ThumbFormat.JPEG:
-                    arr = np.frombuffer(thumb.data, dtype=np.uint8)
-                    bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-                elif thumb.format == rawpy.ThumbFormat.BITMAP:
-                    bgr = cv2.cvtColor(thumb.data, cv2.COLOR_RGB2BGR)
-                else:
+        try:
+            with rawpy.imread(abs_path) as raw:
+                try:
+                    thumb = raw.extract_thumb()
+                    if thumb.format == rawpy.ThumbFormat.JPEG:
+                        arr = np.frombuffer(thumb.data, dtype=np.uint8)
+                        bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+                    elif thumb.format == rawpy.ThumbFormat.BITMAP:
+                        bgr = cv2.cvtColor(thumb.data, cv2.COLOR_RGB2BGR)
+                    else:
+                        bgr = None
+                except (rawpy.LibRawNoThumbnailError, rawpy.LibRawUnsupportedThumbnailError):
                     bgr = None
-            except (rawpy.LibRawNoThumbnailError, rawpy.LibRawUnsupportedThumbnailError):
-                bgr = None
 
+                if bgr is None:
+                    rgb = raw.postprocess(use_camera_wb=True, half_size=True, no_auto_bright=True)
+                    bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+        except rawpy.LibRawFileUnsupportedError:
+            # Some mobile "DNG" files are JPEG-backed; use the standard reader
+            # when LibRaw rejects the container as non-RAW.
+            bgr = cv2.imread(abs_path, cv2.IMREAD_COLOR)
             if bgr is None:
-                rgb = raw.postprocess(use_camera_wb=True, half_size=True, no_auto_bright=True)
-                bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+                raise
     else:
         bgr = cv2.imread(abs_path, cv2.IMREAD_COLOR)
         if bgr is None:

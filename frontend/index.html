@@ -130,6 +130,14 @@
   .color-band-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; border: 1px solid var(--border); }
   .color-band-name { font-size: 11px; font-weight: 600; color: var(--text-primary); }
   .color-band-group .slider-row { margin-bottom: 5px; }
+  .skin-target-select {
+    width: 100%; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 4px;
+    color: var(--text-primary); padding: 7px 8px; font-size: 12px; font-family: var(--font-ui);
+    margin-bottom: 8px;
+  }
+  .skin-region-summary { color: var(--text-dim); font-size: 11px; margin-bottom: 8px; }
+  .skin-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .skin-actions button { padding: 5px 9px; font-size: 11px; }
   .val-input {
     font-family: var(--font-mono); font-size: 11px; color: var(--accent); text-align: right;
     width: 38px; flex-shrink: 0; background: transparent; border: 1px solid transparent; border-radius: 3px;
@@ -301,7 +309,7 @@
   #export-modal.open { display: flex; }
   #export-panel {
     background: var(--bg-panel); border: 1px solid var(--border); border-radius: 6px;
-    width: 380px; max-width: 90vw; display: flex; flex-direction: column;
+    width: 420px; max-width: 90vw; display: flex; flex-direction: column;
     box-shadow: 0 12px 48px rgba(0,0,0,0.25);
   }
   #export-panel header {
@@ -324,6 +332,18 @@
     color: var(--text-primary); padding: 7px 8px; font-size: 12.5px; font-family: var(--font-ui);
   }
   .export-note { font-size: 11px; color: var(--text-dim); margin-top: 6px; }
+  .export-field {
+    display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px;
+  }
+  .export-field label { font-size: 12px; color: var(--text-secondary); }
+  .export-field input {
+    background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 4px;
+    color: var(--text-primary); padding: 7px 8px; font-size: 12.5px; font-family: var(--font-ui);
+  }
+  .export-field input:focus { outline: none; border-color: var(--accent-dim); }
+  #export-custom-size {
+    display: none; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;
+  }
   #export-panel footer {
     padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;
     border-top: 1px solid var(--border);
@@ -448,6 +468,16 @@
         </div>
       </div>
 
+      <div class="collapsible-group" data-group="skin-lips">
+        <button class="collapsible-header" type="button"><span>Skin &amp; Lips</span><span class="chevron">▾</span></button>
+        <div class="collapsible-body">
+          <div class="section">
+            <div class="section-label">Detected Regions</div>
+            <div id="skin-regions-body"><div class="color-bands-empty">Open a photo to detect skin and lips</div></div>
+          </div>
+        </div>
+      </div>
+
       <div class="collapsible-group" data-group="transform">
         <button class="collapsible-header" type="button"><span>Transform</span><span class="chevron">▾</span></button>
         <div class="collapsible-body">
@@ -487,6 +517,29 @@
               <label>Y Offset</label>
               <input type="range" min="-50" max="50" step="1" value="0" disabled />
               <input type="number" class="val-input" min="-50" max="50" step="1" value="0" disabled />
+            </div>
+          </div>
+          <div class="section">
+            <div class="section-label">Crop</div>
+            <div class="slider-row" data-op="crop" data-param="left">
+              <label>Left</label>
+              <input type="range" min="0" max="45" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="0" max="45" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="crop" data-param="right">
+              <label>Right</label>
+              <input type="range" min="0" max="45" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="0" max="45" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="crop" data-param="top">
+              <label>Top</label>
+              <input type="range" min="0" max="45" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="0" max="45" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="crop" data-param="bottom">
+              <label>Bottom</label>
+              <input type="range" min="0" max="45" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="0" max="45" step="1" value="0" disabled />
             </div>
           </div>
         </div>
@@ -564,7 +617,34 @@
         <select id="export-size-select">
           <option value="current">Current size</option>
         </select>
+        <div id="export-custom-size">
+          <div class="export-field">
+            <label for="export-custom-width">Width px</label>
+            <input id="export-custom-width" type="number" min="1" step="1" placeholder="1080" />
+          </div>
+          <div class="export-field">
+            <label for="export-custom-height">Height px</label>
+            <input id="export-custom-height" type="number" min="1" step="1" placeholder="1350" />
+          </div>
+        </div>
         <div id="export-size-note" class="export-note" style="display:none"></div>
+        <div class="export-note">Print sizes fit the whole photo. Instagram and custom sizes export exact pixels by center-cropping to the selected aspect ratio.</div>
+      </div>
+      <div>
+        <div class="export-label">Copyright / Owner Details</div>
+        <div class="export-field">
+          <label for="export-owner-input">Owner / Artist</label>
+          <input id="export-owner-input" type="text" placeholder="Your name or studio" />
+        </div>
+        <div class="export-field">
+          <label for="export-copyright-input">Copyright notice</label>
+          <input id="export-copyright-input" type="text" placeholder="Copyright (c) 2026 Your Name. All rights reserved." />
+        </div>
+        <div class="export-field">
+          <label for="export-description-input">Image description</label>
+          <input id="export-description-input" type="text" placeholder="Optional caption or usage note" />
+        </div>
+        <div class="export-note">These are written as standard EXIF details on supported 8-bit exports. Viewers can still zoom any image; fixed-size export limits the delivered pixel detail.</div>
       </div>
     </div>
     <footer>
@@ -591,6 +671,7 @@ const els = {
   zoomOutBtn: document.getElementById("zoom-out-btn"),
   zoomLevelLabel: document.getElementById("zoom-level"),
   colorMixerBody: document.getElementById("color-mixer-body"),
+  skinRegionsBody: document.getElementById("skin-regions-body"),
   aiInput: document.getElementById("ai-input"),
   aiBtn: document.getElementById("ai-btn"),
   aiStatus: document.getElementById("ai-status"),
@@ -629,7 +710,13 @@ const els = {
   exportConfirmBtn: document.getElementById("export-confirm-btn"),
   exportCurrentSize: document.getElementById("export-current-size"),
   exportSizeSelect: document.getElementById("export-size-select"),
+  exportCustomSize: document.getElementById("export-custom-size"),
+  exportCustomWidth: document.getElementById("export-custom-width"),
+  exportCustomHeight: document.getElementById("export-custom-height"),
   exportSizeNote: document.getElementById("export-size-note"),
+  exportOwnerInput: document.getElementById("export-owner-input"),
+  exportCopyrightInput: document.getElementById("export-copyright-input"),
+  exportDescriptionInput: document.getElementById("export-description-input"),
 };
 
 async function post(path, body) {
@@ -780,7 +867,10 @@ function updateTrackFill(input) {
 }
 
 function renderHistory() {
-  const aiOps = state.ops.filter(o => !o.is_singleton && !(o.source_command || "").startsWith("Color Mixer:"));
+  const aiOps = state.ops.filter(o => {
+    const source = o.source_command || "";
+    return !o.is_singleton && !source.startsWith("Color Mixer:") && !source.startsWith("Skin & Lips:");
+  });
   if (aiOps.length === 0) {
     els.history.innerHTML = '<div class="history-empty">No AI-generated edits yet</div>';
     return;
@@ -889,6 +979,148 @@ async function loadColorBands() {
   }
 }
 
+// --- Skin & Lips: heuristic region masks detected once per opened photo ---
+const SKIN_PARAM_LABELS = {
+  warmth: "Warmth",
+  tint: "Tint",
+  brightness: "Brightness",
+  saturation_delta: "Saturation",
+  strength: "Strength",
+};
+const SKIN_PARAM_DEFAULTS = {
+  warmth: 0,
+  tint: 0,
+  brightness: 0,
+  saturation_delta: 0,
+  strength: 70,
+};
+let skinRegions = [];
+let selectedSkinRegionId = null;
+let skinDebounceTimer = null;
+
+function renderSkinRegions(regions) {
+  skinRegions = regions || [];
+  els.skinRegionsBody.innerHTML = "";
+  if (skinRegions.length === 0) {
+    els.skinRegionsBody.innerHTML = '<div class="color-bands-empty">No skin or lips detected</div>';
+    selectedSkinRegionId = null;
+    return;
+  }
+
+  if (!selectedSkinRegionId || !skinRegions.some(r => r.id === selectedSkinRegionId)) {
+    selectedSkinRegionId = skinRegions[0].id;
+  }
+
+  const summary = document.createElement("div");
+  summary.className = "skin-region-summary";
+  const personCount = skinRegions.filter(r => r.group === "person" && r.kind === "skin").length;
+  const lipCount = skinRegions.filter(r => r.group === "person" && r.kind === "lips").length;
+  summary.textContent = `${personCount} skin region${personCount === 1 ? "" : "s"}${lipCount ? `, ${lipCount} lip region${lipCount === 1 ? "" : "s"}` : ""}`;
+  els.skinRegionsBody.appendChild(summary);
+
+  const select = document.createElement("select");
+  select.className = "skin-target-select";
+  skinRegions.forEach(region => {
+    const opt = document.createElement("option");
+    opt.value = region.id;
+    opt.textContent = region.label;
+    select.appendChild(opt);
+  });
+  select.value = selectedSkinRegionId;
+  select.addEventListener("change", () => {
+    selectedSkinRegionId = select.value;
+    renderSkinRegions(skinRegions);
+  });
+  els.skinRegionsBody.appendChild(select);
+
+  const selected = skinRegions.find(r => r.id === selectedSkinRegionId);
+  const params = { ...SKIN_PARAM_DEFAULTS, ...(selected ? selected.params : {}) };
+  Object.keys(SKIN_PARAM_LABELS).forEach(key => {
+    const row = document.createElement("div");
+    row.className = "slider-row";
+    row.dataset.field = key;
+    const min = key === "strength" ? 0 : -100;
+    const max = 100;
+    const value = Number(params[key] ?? SKIN_PARAM_DEFAULTS[key]);
+    row.innerHTML = `
+      <label>${SKIN_PARAM_LABELS[key]}</label>
+      <input type="range" min="${min}" max="${max}" step="1" value="${value}" />
+      <input type="number" class="val-input" min="${min}" max="${max}" step="1" value="${value}" />`;
+    els.skinRegionsBody.appendChild(row);
+
+    const rangeInput = row.querySelector('input[type=range]');
+    const valInput = row.querySelector('input[type=number]');
+    const label = row.querySelector("label");
+    updateTrackFill(rangeInput);
+
+    const commit = (rawValue) => {
+      const clamped = Math.min(max, Math.max(min, rawValue));
+      rangeInput.value = clamped;
+      valInput.value = clamped.toFixed(0);
+      updateTrackFill(rangeInput);
+      commitSkinRegion();
+    };
+    rangeInput.addEventListener("input", () => commit(parseFloat(rangeInput.value)));
+    valInput.addEventListener("change", () => {
+      const parsed = parseFloat(valInput.value);
+      if (Number.isNaN(parsed)) { valInput.value = rangeInput.value; return; }
+      commit(parsed);
+    });
+    valInput.addEventListener("keydown", e => { if (e.key === "Enter") valInput.blur(); });
+    label.title = key === "strength" ? "Click to reset to 70" : "Click to reset";
+    label.addEventListener("click", () => commit(SKIN_PARAM_DEFAULTS[key]));
+  });
+
+  const actions = document.createElement("div");
+  actions.className = "skin-actions";
+  actions.innerHTML = '<button type="button">Reset Target</button>';
+  actions.querySelector("button").addEventListener("click", () => {
+    els.skinRegionsBody.querySelectorAll(".slider-row").forEach(row => {
+      const key = row.dataset.field;
+      const value = SKIN_PARAM_DEFAULTS[key];
+      const rangeInput = row.querySelector('input[type=range]');
+      const valInput = row.querySelector('input[type=number]');
+      rangeInput.value = value;
+      valInput.value = value;
+      updateTrackFill(rangeInput);
+    });
+    commitSkinRegion();
+  });
+  els.skinRegionsBody.appendChild(actions);
+}
+
+function gatherSkinParams() {
+  const params = {};
+  els.skinRegionsBody.querySelectorAll(".slider-row").forEach(row => {
+    params[row.dataset.field] = parseFloat(row.querySelector('input[type=range]').value);
+  });
+  return params;
+}
+
+function commitSkinRegion() {
+  if (!selectedSkinRegionId) return;
+  clearTimeout(skinDebounceTimer);
+  skinDebounceTimer = setTimeout(async () => {
+    const data = await post("/api/skin_regions/adjust", {
+      region_id: selectedSkinRegionId,
+      params: gatherSkinParams(),
+    });
+    state.ops = data.ops;
+    els.previewImg.src = "data:image/jpeg;base64," + data.preview_b64;
+    await loadSkinRegions();
+  }, 140);
+}
+
+async function loadSkinRegions() {
+  els.skinRegionsBody.innerHTML = '<div class="color-bands-empty">Detecting skin and lips...</div>';
+  try {
+    const data = await (await fetch(API + "/api/skin_regions")).json();
+    renderSkinRegions(data.regions);
+  } catch (e) {
+    els.skinRegionsBody.innerHTML = '<div class="color-bands-empty">Couldn\'t detect skin or lips</div>';
+  }
+}
+
 // --- slider wiring, with debounce so we don't spam the server every pixel of drag ---
 // Each row can be driven by either the range input (drag) or the number input
 // (type an exact value) - both funnel through commitSliderValue.
@@ -920,7 +1152,7 @@ function commitSliderValue(row, value) {
 }
 
 els.sliders.forEach(row => {
-  if (row.dataset.op === "transform") return; // transform has 7 co-dependent params, not 2 - handled separately below
+  if (row.dataset.op === "transform" || row.dataset.op === "crop") return; // multi-param ops are handled separately below
 
   const rangeInput = row.querySelector('input[type=range]');
   const valInput = row.querySelector('input[type=number]');
@@ -1010,6 +1242,57 @@ transformSliderRows.forEach(row => {
   label.addEventListener("click", () => { updateRowDisplay(0); commitTransform(); });
 });
 
+// --- crop: four margins gathered together so adjusting one side preserves the
+// others already set on the same crop op ---
+const cropSliderRows = els.sliders.filter(r => r.dataset.op === "crop");
+let cropDebounceTimer = null;
+
+function gatherCropParams() {
+  const params = {};
+  cropSliderRows.forEach(row => {
+    params[row.dataset.param] = parseFloat(row.querySelector('input[type=range]').value);
+  });
+  return params;
+}
+
+function commitCrop() {
+  clearTimeout(cropDebounceTimer);
+  cropDebounceTimer = setTimeout(async () => {
+    const data = await post("/api/adjust", { type: "crop", params: gatherCropParams() });
+    state.ops = data.ops;
+    els.previewImg.src = "data:image/jpeg;base64," + data.preview_b64;
+  }, 120);
+}
+
+cropSliderRows.forEach(row => {
+  const rangeInput = row.querySelector('input[type=range]');
+  const valInput = row.querySelector('input[type=number]');
+
+  function updateRowDisplay(value) {
+    const min = parseFloat(rangeInput.min), max = parseFloat(rangeInput.max);
+    const clamped = Math.min(max, Math.max(min, value));
+    rangeInput.value = clamped;
+    valInput.value = clamped.toFixed(0);
+    updateTrackFill(rangeInput);
+    return clamped;
+  }
+
+  rangeInput.addEventListener("input", () => {
+    updateRowDisplay(parseFloat(rangeInput.value));
+    commitCrop();
+  });
+  valInput.addEventListener("change", () => {
+    const parsed = parseFloat(valInput.value);
+    if (Number.isNaN(parsed)) { valInput.value = rangeInput.value; return; }
+    updateRowDisplay(parsed);
+    commitCrop();
+  });
+  valInput.addEventListener("keydown", e => { if (e.key === "Enter") valInput.blur(); });
+  const label = row.querySelector("label");
+  label.title = "Click to reset";
+  label.addEventListener("click", () => { updateRowDisplay(0); commitCrop(); });
+});
+
 // --- collapsible groups: simple 2-way accordion (open one, close the other) ---
 document.querySelectorAll(".collapsible-header").forEach(header => {
   header.addEventListener("click", () => {
@@ -1034,6 +1317,7 @@ els.browseBtn.addEventListener("click", async () => {
       applyState(data);
       enableDevelopControls();
       loadColorBands();
+      loadSkinRegions();
     }
   } catch (e) {
     alert("Couldn't load photo: " + e.message);
@@ -1132,57 +1416,117 @@ els.aiProposalModal.addEventListener("click", async e => {
 });
 
 // --- export single photo ---
-const PRINT_SIZES = [
-  { label: "4 × 6 in", wIn: 4, hIn: 6 },
-  { label: "5 × 7 in", wIn: 5, hIn: 7 },
-  { label: "8 × 10 in", wIn: 8, hIn: 10 },
-  { label: "11 × 14 in", wIn: 11, hIn: 14 },
-  { label: "16 × 20 in", wIn: 16, hIn: 20 },
-  { label: "A4 (210 × 297 mm)", wIn: 8.27, hIn: 11.69 },
-  { label: "A3 (297 × 420 mm)", wIn: 11.69, hIn: 16.54 },
+const EXPORT_SIZE_PRESETS = [
+  { label: "Instagram Square — 1:1, 1080 × 1080 px", w: 1080, h: 1080, mode: "fill" },
+  { label: "Instagram Portrait — 4:5, 1080 × 1350 px", w: 1080, h: 1350, mode: "fill" },
+  { label: "Instagram Landscape — 1.91:1, 1080 × 566 px", w: 1080, h: 566, mode: "fill" },
+  { label: "Instagram Story/Reel — 9:16, 1080 × 1920 px", w: 1080, h: 1920, mode: "fill" },
+  { label: "4 × 6 in print — 2:3 at 300 DPI", w: 1200, h: 1800, mode: "fit" },
+  { label: "5 × 7 in print — 5:7 at 300 DPI", w: 1500, h: 2100, mode: "fit" },
+  { label: "8 × 10 in print — 4:5 at 300 DPI", w: 2400, h: 3000, mode: "fit" },
+  { label: "11 × 14 in print — 11:14 at 300 DPI", w: 3300, h: 4200, mode: "fit" },
+  { label: "16 × 20 in print — 4:5 at 300 DPI", w: 4800, h: 6000, mode: "fit" },
+  { label: "A4 print — 1:1.41 at 300 DPI", w: 2481, h: 3507, mode: "fit" },
+  { label: "A3 print — 1:1.41 at 300 DPI", w: 3507, h: 4962, mode: "fit" },
 ];
-const PRINT_DPI = 300;
 const EXPORT_FORMATS = {
   jpg: { ext: ".jpg", bitDepth: 8 },
   png: { ext: ".png", bitDepth: 8 },
   tiff16: { ext: ".tiff", bitDepth: 16 },
 };
 let currentExportDims = null;
+let autoExportCopyright = "";
 
-PRINT_SIZES.forEach((size, i) => {
+EXPORT_SIZE_PRESETS.forEach((size, i) => {
   const opt = document.createElement("option");
-  opt.value = String(i);
+  opt.value = `preset:${i}`;
   opt.textContent = size.label;
   els.exportSizeSelect.appendChild(opt);
 });
+const customOpt = document.createElement("option");
+customOpt.value = "custom";
+customOpt.textContent = "Custom exact size...";
+els.exportSizeSelect.appendChild(customOpt);
 
-function computeExportTargetBox(sizeIndex) {
-  const size = PRINT_SIZES[sizeIndex];
-  let boxW = Math.round(size.wIn * PRINT_DPI);
-  let boxH = Math.round(size.hIn * PRINT_DPI);
-  if (currentExportDims) {
-    const photoLandscape = currentExportDims.width >= currentExportDims.height;
-    const boxLandscape = boxW >= boxH;
-    if (photoLandscape !== boxLandscape) { [boxW, boxH] = [boxH, boxW]; }
+function selectedExportTarget() {
+  const val = els.exportSizeSelect.value;
+  if (val === "current") return { size: null, mode: "fit" };
+  if (val === "custom") {
+    const w = parseInt(els.exportCustomWidth.value, 10);
+    const h = parseInt(els.exportCustomHeight.value, 10);
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+      throw new Error("Enter a valid custom width and height.");
+    }
+    return { size: [w, h], mode: "fill" };
   }
-  return { w: boxW, h: boxH };
+  const index = parseInt(val.split(":")[1], 10);
+  const preset = EXPORT_SIZE_PRESETS[index];
+  return { size: [preset.w, preset.h], mode: preset.mode };
 }
 
 function updateExportSizeNote() {
   const val = els.exportSizeSelect.value;
+  els.exportCustomSize.style.display = val === "custom" ? "grid" : "none";
   if (val === "current" || !currentExportDims) {
     els.exportSizeNote.style.display = "none";
     return;
   }
-  const box = computeExportTargetBox(parseInt(val, 10));
-  if (box.w >= currentExportDims.width && box.h >= currentExportDims.height) {
-    els.exportSizeNote.textContent = "Exceeds the photo's native resolution - will export at current size instead.";
+  try {
+    const target = selectedExportTarget();
+    if (!target.size) return;
+    const [w, h] = target.size;
+    const modeText = target.mode === "fill" ? "Exact export; edges may be center-cropped to match this aspect ratio." : "Fits within this size and keeps the whole photo.";
+    els.exportSizeNote.textContent = `${w} × ${h} px. ${modeText}`;
     els.exportSizeNote.style.display = "block";
-  } else {
+  } catch (e) {
     els.exportSizeNote.style.display = "none";
   }
 }
 els.exportSizeSelect.addEventListener("change", updateExportSizeNote);
+els.exportCustomWidth.addEventListener("input", updateExportSizeNote);
+els.exportCustomHeight.addEventListener("input", updateExportSizeNote);
+
+function defaultCopyrightNotice(owner) {
+  const trimmed = owner.trim();
+  return trimmed ? `Copyright (c) ${new Date().getFullYear()} ${trimmed}. All rights reserved.` : "";
+}
+
+function collectExportMetadata() {
+  const owner = els.exportOwnerInput.value.trim();
+  const copyright = els.exportCopyrightInput.value.trim();
+  const description = els.exportDescriptionInput.value.trim();
+  const metadata = {};
+  if (owner) metadata.Artist = owner;
+  if (copyright) metadata.Copyright = copyright;
+  if (description) metadata.ImageDescription = description;
+  return metadata;
+}
+
+async function prefillExportMetadata() {
+  try {
+    const res = await fetch(API + "/api/metadata");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "request failed");
+    const current = data.editable_current || {};
+    els.exportOwnerInput.value = current.Artist || "";
+    els.exportCopyrightInput.value = current.Copyright || "";
+    autoExportCopyright = "";
+    els.exportDescriptionInput.value = current.ImageDescription || "";
+  } catch (e) {
+    els.exportOwnerInput.value = "";
+    els.exportCopyrightInput.value = "";
+    autoExportCopyright = "";
+    els.exportDescriptionInput.value = "";
+  }
+}
+
+els.exportOwnerInput.addEventListener("input", () => {
+  const current = els.exportCopyrightInput.value;
+  if (!current.trim() || current === autoExportCopyright) {
+    autoExportCopyright = defaultCopyrightNotice(els.exportOwnerInput.value);
+    els.exportCopyrightInput.value = autoExportCopyright;
+  }
+});
 
 function closeExportModal() {
   els.exportModal.classList.remove("open");
@@ -1192,9 +1536,13 @@ els.exportModal.addEventListener("click", e => { if (e.target === els.exportModa
 
 els.exportBtn.addEventListener("click", async () => {
   els.exportSizeSelect.value = "current";
+  els.exportCustomWidth.value = "";
+  els.exportCustomHeight.value = "";
+  els.exportCustomSize.style.display = "none";
   els.exportSizeNote.style.display = "none";
   els.exportCurrentSize.textContent = "Current size: loading...";
   els.exportModal.classList.add("open");
+  prefillExportMetadata();
   try {
     currentExportDims = await (await fetch(API + "/api/export/dimensions")).json();
     els.exportCurrentSize.textContent = `Current size: ${currentExportDims.width} × ${currentExportDims.height} px`;
@@ -1207,12 +1555,7 @@ els.exportConfirmBtn.addEventListener("click", async () => {
   const formatVal = document.querySelector('input[name="export-format"]:checked').value;
   const fmt = EXPORT_FORMATS[formatVal];
 
-  let targetSize = null;
-  const sizeVal = els.exportSizeSelect.value;
-  if (sizeVal !== "current") {
-    const box = computeExportTargetBox(parseInt(sizeVal, 10));
-    targetSize = [box.w, box.h];
-  }
+  const target = selectedExportTarget();
 
   const sourceName = (els.pathLabel.textContent || "photo").split(/[\\/]/).pop();
   const baseName = sourceName.replace(/\.[^.]+$/, "") || "photo";
@@ -1222,7 +1565,13 @@ els.exportConfirmBtn.addEventListener("click", async () => {
   try {
     const { path } = await post("/api/browse_save", { default_ext: fmt.ext, initial_filename: initialFilename });
     if (!path) return;
-    await post("/api/export", { path, bit_depth: fmt.bitDepth, target_size: targetSize });
+    await post("/api/export", {
+      path,
+      bit_depth: fmt.bitDepth,
+      target_size: target.size,
+      target_mode: target.mode,
+      metadata_overrides: collectExportMetadata(),
+    });
     closeExportModal();
     alert("Exported to " + path);
   } catch (e) {
@@ -1369,6 +1718,7 @@ function renderLibraryGrid(images) {
         applyState(data);
         enableDevelopControls();
         loadColorBands();
+        loadSkinRegions();
         switchTab("develop");
       } catch (e) {
         alert("Couldn't open photo: " + e.message);
@@ -1525,6 +1875,7 @@ async function restoreFromAppState(appState) {
       applyState(data);
       enableDevelopControls();
       loadColorBands();
+      loadSkinRegions();
     } catch (e) { /* file may have moved */ }
   }
 
@@ -1558,6 +1909,9 @@ function resetDevelopAndLibraryUI() {
   els.libraryGrid.innerHTML = "";
   els.folderTree.innerHTML = "";
   els.recentLibrariesList.innerHTML = "";
+  selectedSkinRegionId = null;
+  skinRegions = [];
+  els.skinRegionsBody.innerHTML = '<div class="color-bands-empty">Open a photo to detect skin and lips</div>';
   els.refreshLibraryBtn.disabled = true;
   els.exportLibraryBtn.disabled = true;
   [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn].forEach(el => el.disabled = true);

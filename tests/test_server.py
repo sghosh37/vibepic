@@ -5,7 +5,7 @@ sys.stdout.reconfigure(encoding="utf-8")  # some Windows consoles default to cp1
 import numpy as np
 import cv2
 
-from backend.api.server import Handler
+from backend.api.server import Handler, _normalize_save_path
 from backend.engine import ai_command
 from backend.api import app_state
 from http.server import ThreadingHTTPServer
@@ -13,6 +13,7 @@ from http.server import ThreadingHTTPServer
 TEST_DIR = os.path.join(os.path.dirname(__file__), "output")
 os.makedirs(TEST_DIR, exist_ok=True)
 TEST_IMG = os.path.join(TEST_DIR, "server_test.png")
+TEST_PORT = 8756
 
 def make_test_image():
     h, w = 300, 400
@@ -25,7 +26,7 @@ def make_test_image():
         os.remove(sidecar_path)  # discard any leftover sidecar from a previous run
 
 def call(method, path, body=None):
-    url = f"http://127.0.0.1:8756{path}"
+    url = f"http://127.0.0.1:{TEST_PORT}{path}"
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method,
                                   headers={"Content-Type": "application/json"})
@@ -33,8 +34,14 @@ def call(method, path, body=None):
         return json.loads(resp.read())
 
 def main():
+    global TEST_PORT
     make_test_image()
-    server = ThreadingHTTPServer(("127.0.0.1", 8756), Handler)
+    assert _normalize_save_path(None, ".jpg") is None
+    assert _normalize_save_path("/tmp/photo", ".jpg") == "/tmp/photo.jpg"
+    assert _normalize_save_path("/tmp/photo.png", ".jpg") == "/tmp/photo.png"
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    TEST_PORT = server.server_address[1]
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
     time.sleep(0.3)

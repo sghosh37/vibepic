@@ -12,8 +12,9 @@ sys.stdout.reconfigure(encoding="utf-8")  # some Windows consoles default to cp1
 
 import numpy as np
 import cv2
+from PIL import Image
 
-from backend.engine.decoder import save_image, resize_to_fit
+from backend.engine.decoder import save_image, resize_to_fit, resize_to_fill
 from backend.api.state import Session
 
 TEST_DIR = os.path.join(os.path.dirname(__file__), "output")
@@ -43,6 +44,11 @@ def check_resize_to_fit():
     assert (lw, lh) == (400, 300), f"should never upscale, got {lw}x{lh}"
     print(f"[2] resize_to_fit never upscales beyond native resolution: {lw}x{lh}")
 
+    filled = resize_to_fill(img, target_w=1080, target_h=1350)
+    fh, fw = filled.shape[:2]
+    assert (fw, fh) == (1080, 1350), f"expected exact fill size, got {fw}x{fh}"
+    print(f"[3] resize_to_fill center-crops/resizes to exact social size: {fw}x{fh}")
+
 
 def check_16bit_tiff_export():
     out_path = os.path.join(TEST_DIR, "export_16bit_test.tiff")
@@ -61,14 +67,14 @@ def check_16bit_tiff_export():
     reread = cv2.imread(out_path, cv2.IMREAD_UNCHANGED)
     assert reread is not None, "16-bit TIFF failed to write a readable file"
     assert reread.dtype == np.uint16, f"expected uint16 data, got {reread.dtype}"
-    print(f"[3] 16-bit TIFF export writes real 16-bit data: dtype={reread.dtype}, shape={reread.shape}")
+    print(f"[4] 16-bit TIFF export writes real 16-bit data: dtype={reread.dtype}, shape={reread.shape}")
 
     # sanity: an 8-bit export with the SAME exif_overrides still applies them
     # normally (confirms the skip is 16-bit-specific, not a general regression)
     jpg_path = os.path.join(TEST_DIR, "export_8bit_test.jpg")
     save_image(img, jpg_path, exif_overrides={"ImageDescription": "applied normally"}, bit_depth=8)
     assert os.path.exists(jpg_path)
-    print("[4] 8-bit export (unaffected by the 16-bit skip) still writes normally")
+    print("[5] 8-bit export (unaffected by the 16-bit skip) still writes normally")
 
 
 def check_bit_depth_extension_guard():
@@ -80,7 +86,7 @@ def check_bit_depth_extension_guard():
     except AssertionError:
         raised = True
     assert raised, "bit_depth=16 with a non-TIFF extension should raise, not silently write a broken file"
-    print("[5] bit_depth=16 with a non-.tif/.tiff path correctly raises instead of writing garbage")
+    print("[6] bit_depth=16 with a non-.tif/.tiff path correctly raises instead of writing garbage")
 
 
 def check_session_export_dimensions_and_target_size():
@@ -95,14 +101,66 @@ def check_session_export_dimensions_and_target_size():
 
     dims = session.get_export_dimensions()
     assert dims == {"width": 400, "height": 300}, f"expected native dims for a non-RAW source, got {dims}"
-    print(f"[6] get_export_dimensions() reports true resolution for a non-RAW source: {dims}")
+    print(f"[7] get_export_dimensions() reports true resolution for a non-RAW source: {dims}")
 
     out_path = os.path.join(TEST_DIR, "export_session_test_small.jpg")
     session.export(out_path, bit_depth=8, target_size=(200, 200))
     result = cv2.imread(out_path, cv2.IMREAD_COLOR)
     h, w = result.shape[:2]
     assert w <= 200 and h <= 200
-    print(f"[7] Session.export() with target_size fits the output within the requested box: {w}x{h}")
+    print(f"[8] Session.export() with target_size fits the output within the requested box: {w}x{h}")
+
+    insta_path = os.path.join(TEST_DIR, "export_session_test_instagram.jpg")
+    session.export(insta_path, bit_depth=8, target_size=(1080, 1350), target_mode="fill")
+    insta = cv2.imread(insta_path, cv2.IMREAD_COLOR)
+    ih, iw = insta.shape[:2]
+    assert (iw, ih) == (1080, 1350), f"expected exact instagram portrait export, got {iw}x{ih}"
+    print(f"[9] Session.export() supports exact fill exports for Instagram/custom sizes: {iw}x{ih}")
+
+
+def check_crop_export_dimensions():
+    src_path = os.path.join(TEST_DIR, "export_crop_source.png")
+    make_test_image(src_path, w=400, h=300)
+    sidecar = src_path + ".editstack.json"
+    if os.path.exists(sidecar):
+        os.remove(sidecar)
+
+    session = Session()
+    session.load(src_path)
+    session.upsert_singleton_op("crop", {"left": 10, "right": 10, "top": 20, "bottom": 0})
+    dims = session.get_export_dimensions()
+    assert dims == {"width": 320, "height": 240}, f"expected cropped dims, got {dims}"
+    out_path = os.path.join(TEST_DIR, "export_crop_result.jpg")
+    session.export(out_path)
+    result = cv2.imread(out_path, cv2.IMREAD_COLOR)
+    h, w = result.shape[:2]
+    assert (w, h) == (320, 240), f"expected cropped export, got {w}x{h}"
+    print(f"[10] Crop op updates export dimensions and full render size: {w}x{h}")
+
+
+def check_session_export_metadata_overrides():
+    src_path = os.path.join(TEST_DIR, "export_metadata_source.png")
+    make_test_image(src_path, w=320, h=240)
+    out_path = os.path.join(TEST_DIR, "export_metadata_owner.jpg")
+    for path in (src_path + ".editstack.json", out_path):
+        if os.path.exists(path):
+            os.remove(path)
+
+    session = Session()
+    session.load(src_path)
+    session.export(out_path, metadata_overrides={
+        "Artist": "Test Owner",
+        "Copyright": "Copyright (c) 2026 Test Owner. All rights reserved.",
+        "ImageDescription": "Copyright-safe export test",
+        "IgnoredField": "must not be written",
+    })
+
+    exif = Image.open(out_path).getexif()
+    assert exif.get(0x013B) == "Test Owner"
+    assert exif.get(0x8298) == "Copyright (c) 2026 Test Owner. All rights reserved."
+    assert exif.get(0x010E) == "Copyright-safe export test"
+    assert "IgnoredField" not in exif.values()
+    print("[11] Session.export() writes owner/copyright EXIF details on export")
 
 
 def main():
@@ -110,6 +168,8 @@ def main():
     check_16bit_tiff_export()
     check_bit_depth_extension_guard()
     check_session_export_dimensions_and_target_size()
+    check_crop_export_dimensions()
+    check_session_export_metadata_overrides()
     print("\n✅ ALL EXPORT CHECKS PASSED")
 
 

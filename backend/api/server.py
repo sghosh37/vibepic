@@ -9,6 +9,7 @@ Then open http://127.0.0.1:8756 in your browser.
 from __future__ import annotations
 import json
 import os
+import subprocess
 import sys
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,6 +22,39 @@ from backend.engine import ai_command
 
 FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "frontend")
 PORT = 8756
+IS_MACOS = sys.platform == "darwin"
+
+
+def _escape_applescript_string(value: str) -> str:
+    return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _normalize_save_path(path: str | None, default_ext: str) -> str | None:
+    """Keep export save behavior consistent across native dialog backends."""
+    if not path:
+        return None
+    ext = os.path.splitext(path)[1]
+    if ext:
+        return path
+    return path + default_ext
+
+
+def _run_osascript(script: str) -> str | None:
+    """Run a macOS native dialog in a separate process.
+
+    Tk/AppKit windows created inside HTTP request threads crash on macOS. Using
+    osascript keeps the native dialog out of Python's threaded request handler.
+    """
+    proc = subprocess.run(
+        ["osascript", "-e", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return None
+    path = proc.stdout.strip()
+    return path or None
 
 
 def _fix_tcl_tk_env() -> None:
@@ -41,8 +75,10 @@ def _fix_tcl_tk_env() -> None:
 
 
 def open_native_file_dialog() -> str | None:
-    """Native OS file picker via tkinter (ships with standard Python installs
-    on Windows/Mac; on some Linux distros install via `apt install python3-tk`)."""
+    """Native OS file picker with runtime backend selection."""
+    if IS_MACOS:
+        return _run_osascript('POSIX path of (choose file with prompt "Choose a photo")')
+
     _fix_tcl_tk_env()
     import tkinter as tk
     from tkinter import filedialog
@@ -61,7 +97,10 @@ def open_native_file_dialog() -> str | None:
 
 
 def open_native_folder_dialog() -> str | None:
-    """Native OS folder picker via tkinter, used for library root / export destination."""
+    """Native OS folder picker with runtime backend selection."""
+    if IS_MACOS:
+        return _run_osascript('POSIX path of (choose folder with prompt "Choose a folder")')
+
     _fix_tcl_tk_env()
     import tkinter as tk
     from tkinter import filedialog
@@ -74,7 +113,14 @@ def open_native_folder_dialog() -> str | None:
 
 
 def open_native_save_dialog(default_ext: str, initial_filename: str) -> str | None:
-    """Native OS save-file picker via tkinter, used by the export dialog."""
+    """Native OS save-file picker with identical export semantics on every OS."""
+    if IS_MACOS:
+        safe_name = _escape_applescript_string(initial_filename)
+        path = _run_osascript(
+            f'POSIX path of (choose file name with prompt "Export photo as" default name "{safe_name}")'
+        )
+        return _normalize_save_path(path, default_ext)
+
     _fix_tcl_tk_env()
     import tkinter as tk
     from tkinter import filedialog
@@ -93,7 +139,7 @@ def open_native_save_dialog(default_ext: str, initial_filename: str) -> str | No
         ],
     )
     root.destroy()
-    return path or None
+    return _normalize_save_path(path, default_ext)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -142,6 +188,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(session.get_metadata_context())
             elif self.path == "/api/color_bands":
                 self._send_json(session.get_color_bands())
+            elif self.path == "/api/skin_regions":
+                self._send_json(session.get_skin_regions())
             elif self.path == "/api/export/dimensions":
                 self._send_json(session.get_export_dimensions())
             else:
@@ -195,7 +243,13 @@ class Handler(BaseHTTPRequestHandler):
 
             elif self.path == "/api/export":
                 target_size = tuple(body["target_size"]) if body.get("target_size") else None
-                session.export(body["path"], bit_depth=body.get("bit_depth", 8), target_size=target_size)
+                session.export(
+                    body["path"],
+                    bit_depth=body.get("bit_depth", 8),
+                    target_size=target_size,
+                    target_mode=body.get("target_mode", "fit"),
+                    metadata_overrides=body.get("metadata_overrides"),
+                )
                 self._send_json({"status": "ok", "path": body["path"]})
 
             elif self.path == "/api/browse_save":
@@ -235,6 +289,10 @@ class Handler(BaseHTTPRequestHandler):
                     body["hue_deg"], body["band_name"],
                     body["saturation_delta"], body["luminance_delta"],
                 )
+                self._send_json(result)
+
+            elif self.path == "/api/skin_regions/adjust":
+                result = session.adjust_skin_region(body["region_id"], body.get("params", {}))
                 self._send_json(result)
 
             else:

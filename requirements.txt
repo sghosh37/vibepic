@@ -1,5 +1,12 @@
+# Core Python packages. These install via pip on macOS, Windows, and Linux.
 numpy
 opencv-python-headless
 rawpy
 exifread
 Pillow>=9.1
+
+# Native file/folder/save dialogs are selected at runtime:
+# - macOS uses built-in osascript, so no pip package is needed.
+# - Windows uses tkinter, which is bundled with standard python.org installs.
+# - Linux uses tkinter; install the OS package first if missing, for example:
+#   sudo apt install python3-tk

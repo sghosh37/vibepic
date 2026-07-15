@@ -21,6 +21,14 @@ def is_raw(path: str) -> bool:
     return os.path.splitext(path)[1].lower() in RAW_EXTENSIONS
 
 
+def _load_standard_image(path: str) -> np.ndarray:
+    bgr = cv2.imread(path, cv2.IMREAD_COLOR)
+    if bgr is None:
+        raise FileNotFoundError(f"Could not read image: {path}")
+    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    return (rgb.astype(np.float32) / 255.0)
+
+
 def load_image(path: str, half_size: bool = False) -> np.ndarray:
     """Load any supported image into float32 RGB [0, 1].
 
@@ -38,22 +46,23 @@ def load_image(path: str, half_size: bool = False) -> np.ndarray:
                 "(This machine's sandbox has no internet access to install it; "
                 "install it on your actual dev machine.)"
             )
-        with rawpy.imread(path) as raw:
-            # use_camera_wb: honor the camera's as-shot white balance as the starting point,
-            # since our white_balance op then adjusts *relative* to that baseline
-            rgb = raw.postprocess(
-                use_camera_wb=True,
-                half_size=half_size,
-                no_auto_bright=True,
-                output_bps=16,
-            )
+        try:
+            with rawpy.imread(path) as raw:
+                # use_camera_wb: honor the camera's as-shot white balance as the starting point,
+                # since our white_balance op then adjusts *relative* to that baseline
+                rgb = raw.postprocess(
+                    use_camera_wb=True,
+                    half_size=half_size,
+                    no_auto_bright=True,
+                    output_bps=16,
+                )
+        except rawpy.LibRawFileUnsupportedError:
+            # Some mobile apps/cameras write JPEG-backed files with a .dng
+            # extension. LibRaw rejects them, but OpenCV can still open the
+            # actual image payload.
+            return _load_standard_image(path)
         return (rgb.astype(np.float32) / 65535.0)
-    else:
-        bgr = cv2.imread(path, cv2.IMREAD_COLOR)
-        if bgr is None:
-            raise FileNotFoundError(f"Could not read image: {path}")
-        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-        return (rgb.astype(np.float32) / 255.0)
+    return _load_standard_image(path)
 
 
 def save_image(img: np.ndarray, path: str, quality: int = 95,
@@ -96,3 +105,20 @@ def resize_to_fit(img: np.ndarray, target_w: int, target_h: int) -> np.ndarray:
         return img
     new_w, new_h = max(1, round(w * scale)), max(1, round(h * scale))
     return cv2.resize(img, (new_w, new_h), interpolation=cv2.INTER_AREA)
+
+
+def resize_to_fill(img: np.ndarray, target_w: int, target_h: int) -> np.ndarray:
+    """Scale and center-crop to exactly target_w x target_h.
+
+    Used for social-media formats where the delivered pixel dimensions and
+    aspect ratio are the point. Unlike resize_to_fit, this may crop edges and
+    may upscale if the requested output is larger than the source.
+    """
+    h, w = img.shape[:2]
+    scale = max(target_w / w, target_h / h)
+    resized_w, resized_h = max(1, round(w * scale)), max(1, round(h * scale))
+    interpolation = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_CUBIC
+    resized = cv2.resize(img, (resized_w, resized_h), interpolation=interpolation)
+    x0 = max(0, (resized_w - target_w) // 2)
+    y0 = max(0, (resized_h - target_h) // 2)
+    return resized[y0:y0 + target_h, x0:x0 + target_w]

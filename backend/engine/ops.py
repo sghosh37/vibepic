@@ -79,6 +79,39 @@ def recolor_masked(img: np.ndarray, mask: np.ndarray, target_hue_deg: float,
     return np.clip(cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB), 0.0, 1.0)
 
 
+def skin_tone_adjust(img: np.ndarray, mask: np.ndarray, warmth: float = 0.0,
+                     tint: float = 0.0, brightness: float = 0.0,
+                     saturation_delta: float = 0.0, strength: float = 70.0) -> np.ndarray:
+    """Portrait-region tone adjustment blended through a soft skin/lip mask.
+
+    warmth/tint/brightness/saturation_delta/strength are UI-friendly -100..100
+    ranges. strength is interpreted as 0..100, so users can keep a natural
+    partial blend even when the region mask is confident.
+    """
+    if strength <= 0:
+        return img
+
+    adjusted = img.copy()
+    w = warmth / 100.0
+    t = tint / 100.0
+    adjusted[..., 0] = np.clip(adjusted[..., 0] * (1.0 + 0.22 * w), 0.0, 1.0)
+    adjusted[..., 2] = np.clip(adjusted[..., 2] * (1.0 - 0.18 * w), 0.0, 1.0)
+    adjusted[..., 1] = np.clip(adjusted[..., 1] * (1.0 - 0.16 * t), 0.0, 1.0)
+
+    if saturation_delta != 0:
+        hsv = cv2.cvtColor(adjusted.astype(np.float32), cv2.COLOR_RGB2HSV)
+        hsv[..., 1] = np.clip(hsv[..., 1] * (1.0 + saturation_delta / 100.0), 0.0, 1.0)
+        adjusted = np.clip(cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB), 0.0, 1.0)
+
+    if brightness != 0:
+        adjusted = np.clip(adjusted + (brightness / 100.0) * 0.35, 0.0, 1.0)
+
+    blend = np.clip(mask.astype(np.float32) * (strength / 100.0), 0.0, 1.0)
+    if blend.ndim == 2:
+        blend = blend[..., None]
+    return np.clip(img * (1.0 - blend) + adjusted * blend, 0.0, 1.0)
+
+
 def shadows_highlights(img: np.ndarray, shadow_lift: float = 0.0, highlight_recovery: float = 0.0) -> np.ndarray:
     """
     shadow_lift: -100..100, positive brightens shadows
@@ -210,6 +243,33 @@ def transform(img: np.ndarray, vertical: float = 0.0, horizontal: float = 0.0,
     return np.clip(out, 0.0, 1.0)
 
 
+def crop(img: np.ndarray, left: float = 0.0, right: float = 0.0,
+         top: float = 0.0, bottom: float = 0.0) -> np.ndarray:
+    """Crop margins as percentages of image width/height."""
+    h, w = img.shape[:2]
+    left = max(0.0, min(90.0, left))
+    right = max(0.0, min(90.0, right))
+    top = max(0.0, min(90.0, top))
+    bottom = max(0.0, min(90.0, bottom))
+
+    if left + right >= 95.0:
+        scale = 95.0 / max(left + right, 1e-6)
+        left *= scale
+        right *= scale
+    if top + bottom >= 95.0:
+        scale = 95.0 / max(top + bottom, 1e-6)
+        top *= scale
+        bottom *= scale
+
+    x0 = int(round(w * left / 100.0))
+    x1 = int(round(w * (1.0 - right / 100.0)))
+    y0 = int(round(h * top / 100.0))
+    y1 = int(round(h * (1.0 - bottom / 100.0)))
+    if x1 <= x0 or y1 <= y0:
+        return img
+    return img[y0:y1, x0:x1].copy()
+
+
 # Registry: maps op "type" string (used in sidecar JSON + Claude tool schema) to function
 OP_REGISTRY = {
     "exposure": exposure,
@@ -218,8 +278,10 @@ OP_REGISTRY = {
     "saturation": saturation,
     "hue_target_adjust": hue_target_adjust,
     "recolor_masked": recolor_masked,
+    "skin_tone_adjust": skin_tone_adjust,
     "shadows_highlights": shadows_highlights,
     "sharpen": sharpen,
     "focus_sharpen": focus_sharpen,
     "transform": transform,
+    "crop": crop,
 }

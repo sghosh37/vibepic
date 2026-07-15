@@ -7,10 +7,34 @@ No compilation or build step of any kind — the backend is pure Python stdlib
 JS/CSS, no npm/webpack/bundler). You only need Python and the packages in
 `requirements.txt`.
 
-1. **Install dependencies** (one time, or whenever `requirements.txt` changes):
-   ```powershell
-   py -m pip install -r requirements.txt
+1. **Create and activate a virtual environment**, then install dependencies.
+
+   macOS / Linux:
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   python -m pip install -r requirements.txt
    ```
+
+   Windows PowerShell:
+   ```powershell
+   py -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   python -m pip install -r requirements.txt
+   ```
+
+   Windows Command Prompt:
+   ```bat
+   py -m venv .venv
+   .venv\Scripts\activate.bat
+   python -m pip install -r requirements.txt
+   ```
+
+   The pip dependencies are the same on macOS, Windows, and Linux. Native
+   file/folder/save dialogs are selected at runtime: macOS uses built-in
+   `osascript`; Windows uses the `tkinter` that ships with standard Python
+   installers; Linux may need the OS package first, for example
+   `sudo apt install python3-tk`.
 2. **(Optional) Enable the AI command bar** — install [Ollama](https://ollama.com)
    and pull a tool-calling-capable model:
    ```powershell
@@ -22,17 +46,43 @@ JS/CSS, no npm/webpack/bundler). You only need Python and the packages in
    command bar tells you it's not connected and everything else works as
    normal. Want a different model? Set `VIBEPIC_OLLAMA_MODEL` before starting
    the app.
-3. **Start the app**:
+3. **Start the app** from the activated virtual environment:
+
+   macOS / Linux:
+   ```bash
+   python run.py
+   ```
+
+   Windows PowerShell / Command Prompt:
    ```powershell
-   py run.py
+   python run.py
    ```
 4. It opens automatically at **http://127.0.0.1:8756** in your browser. Leave
    the terminal window running — closing it stops the server.
 
-If you're using a virtual environment, activate it first and use that
-environment's `python`/`pip` instead of `py` for both steps above — installing
-into the wrong interpreter (e.g. the global Python instead of your venv) is
-the most common cause of "it says a package is missing" after this setup.
+5. **Shut down gracefully** when you're done:
+
+   macOS / Linux / Windows:
+   ```text
+   Press Ctrl+C in the terminal running the app.
+   ```
+
+6. **Deactivate the virtual environment**:
+
+   macOS / Linux:
+   ```bash
+   deactivate
+   ```
+
+   Windows PowerShell / Command Prompt:
+   ```powershell
+   deactivate
+   ```
+
+Always activate `.venv` before installing dependencies or starting the app.
+Installing into the wrong interpreter (for example, global Python instead of
+your venv) is the most common cause of "it says a package is missing" after
+setup.
 
 ## What's here
 - **Library tab** — pick a root folder, browse a recursive thumbnail grid

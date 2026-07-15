@@ -14,12 +14,19 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 import cv2
 import numpy as np
 
-from backend.engine.decoder import load_image, is_raw, resize_to_fit, save_image
+from backend.engine.decoder import load_image, is_raw, resize_to_fit, resize_to_fill, save_image
 from backend.engine.edit_stack import EditStack, EditOp
 from backend.engine import library, catalog
 from backend.api import app_state
 
 PREVIEW_MAX_DIM = 1400
+SKIN_TONE_DEFAULTS = {
+    "warmth": 0.0,
+    "tint": 0.0,
+    "brightness": 0.0,
+    "saturation_delta": 0.0,
+    "strength": 70.0,
+}
 
 # These "global slider" op types are singletons in the stack: moving a slider
 # updates the existing op rather than appending a new one each drag event -
@@ -31,7 +38,7 @@ PREVIEW_MAX_DIM = 1400
 # one. See _is_singleton_op below for how the two are told apart.
 SINGLETON_OP_TYPES = {
     "exposure", "white_balance", "contrast", "saturation",
-    "shadows_highlights", "sharpen", "focus_sharpen", "transform",
+    "shadows_highlights", "sharpen", "focus_sharpen", "transform", "crop",
 }
 
 
@@ -54,6 +61,8 @@ class Session:
         self._catalog: dict | None = None
         self._current_rel_path: str | None = None  # set only for library-opened photos
         self._pending_ai_ops: list[EditOp] | None = None
+        self._skin_regions: list[dict] | None = None
+        self._skin_masks: dict[str, np.ndarray] = {}
 
     def reset(self) -> None:
         """Full clean slate - used when the data root is relocated mid-session,
@@ -65,6 +74,12 @@ class Session:
         self._catalog = None
         self._current_rel_path = None
         self._pending_ai_ops = None
+        self._skin_regions = None
+        self._skin_masks = {}
+
+    def _invalidate_skin_regions(self) -> None:
+        self._skin_regions = None
+        self._skin_masks = {}
 
     def load(self, path: str) -> dict:
         # If a library is loaded and this path falls inside it, its edits
@@ -85,6 +100,7 @@ class Session:
         self.stack = EditStack.load(path)  # picks up existing sidecar if present
         self._current_rel_path = None  # ad-hoc browse never writes into a stale catalog
         self._pending_ai_ops = None  # switching photos discards any unresolved proposal
+        self._invalidate_skin_regions()
         app_state.save_app_state(last_image=path)
         return self.state_response()
 
@@ -132,6 +148,7 @@ class Session:
         self.stack = stack
         self._current_rel_path = rel_path
         self._pending_ai_ops = None  # switching photos discards any unresolved proposal
+        self._invalidate_skin_regions()
         app_state.save_app_state(last_image=abs_path)
         return self.state_response()
 
@@ -151,6 +168,45 @@ class Session:
             catalog.save_catalog(app_state.get_data_root(), self.library_root, self._catalog)
         else:
             self.stack.save()
+
+    def _ensure_skin_regions(self) -> None:
+        self._require_loaded()
+        if self._skin_regions is not None:
+            return
+        from backend.engine import skin_analysis
+        self._skin_regions, self._skin_masks = skin_analysis.detect_skin_regions(self._decoded_full)
+        self._register_skin_masks()
+
+    def _register_skin_masks(self) -> None:
+        if self.stack is None:
+            return
+        for mask_id, mask in self._skin_masks.items():
+            self.stack.register_mask(mask_id, mask)
+
+    def _has_skin_tone_ops(self) -> bool:
+        return self.stack is not None and any(o.type == "skin_tone_adjust" for o in self.stack.ops)
+
+    def _skin_tone_op_for(self, region_id: str) -> EditOp | None:
+        if self.stack is None:
+            return None
+        return next((o for o in self.stack.ops if o.type == "skin_tone_adjust" and o.mask_ref == region_id), None)
+
+    @staticmethod
+    def _sanitize_skin_params(params: dict) -> dict:
+        cleaned = dict(SKIN_TONE_DEFAULTS)
+        for key in cleaned:
+            if key in params:
+                value = float(params[key])
+                if key == "strength":
+                    value = min(100.0, max(0.0, value))
+                else:
+                    value = min(100.0, max(-100.0, value))
+                cleaned[key] = value
+        return cleaned
+
+    @staticmethod
+    def _skin_params_are_neutral(params: dict) -> bool:
+        return all(float(params.get(k, default)) == default for k, default in SKIN_TONE_DEFAULTS.items())
 
     def upsert_singleton_op(self, op_type: str, params: dict) -> dict:
         self._require_loaded()
@@ -190,6 +246,8 @@ class Session:
         src = self._decoded_full
         if scale < 1.0:
             src = cv2.resize(src, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+        if self._has_skin_tone_ops():
+            self._ensure_skin_regions()
         if ops_override is not None:
             temp_stack = EditStack(self.stack.source_path)
             temp_stack.ops = ops_override
@@ -238,20 +296,73 @@ class Session:
         estimate (half-size sensor binning isn't always exactly half) - the
         real full decode at actual export time determines the exact count."""
         self._require_loaded()
-        h, w = self._decoded_full.shape[:2]
+        if self._has_skin_tone_ops():
+            self._ensure_skin_regions()
+        rendered = self.stack.render(source_img=self._decoded_full)
+        h, w = rendered.shape[:2]
         if is_raw(self.stack.source_path):
             w, h = w * 2, h * 2
         return {"width": int(w), "height": int(h)}
 
     def export(self, out_path: str, bit_depth: int = 8,
-               target_size: tuple[int, int] | None = None) -> None:
+               target_size: tuple[int, int] | None = None,
+               target_mode: str = "fit",
+               metadata_overrides: dict | None = None) -> None:
         self._require_loaded()
         # Fresh full-quality decode from disk - never reuse the fast/half_size
         # decode cached in _decoded_full, which is preview-resolution only.
+        if self._has_skin_tone_ops():
+            self._ensure_skin_regions()
         rendered = self.stack.render()
         if target_size is not None:
-            rendered = resize_to_fit(rendered, *target_size)
-        save_image(rendered, out_path, exif_overrides=self.stack.metadata_overrides, bit_depth=bit_depth)
+            if target_mode == "fill":
+                rendered = resize_to_fill(rendered, *target_size)
+            else:
+                rendered = resize_to_fit(rendered, *target_size)
+        from backend.engine import metadata
+        export_metadata = dict(self.stack.metadata_overrides)
+        if metadata_overrides:
+            export_metadata.update({
+                k: v for k, v in metadata_overrides.items()
+                if k in metadata.EDITABLE_FIELDS and isinstance(v, str)
+            })
+        save_image(rendered, out_path, exif_overrides=export_metadata, bit_depth=bit_depth)
+
+    # ---- skin/lip regions ----
+    def get_skin_regions(self) -> dict:
+        self._ensure_skin_regions()
+        regions = []
+        for region in self._skin_regions:
+            op = self._skin_tone_op_for(region["id"])
+            params = dict(SKIN_TONE_DEFAULTS)
+            if op:
+                params.update(op.params)
+            regions.append({**region, "params": params, "active": op is not None})
+        return {"regions": regions}
+
+    def adjust_skin_region(self, region_id: str, params: dict) -> dict:
+        self._ensure_skin_regions()
+        if region_id not in self._skin_masks:
+            raise ValueError(f"Unknown skin/lip region: {region_id}")
+
+        cleaned = self._sanitize_skin_params(params)
+        existing = self._skin_tone_op_for(region_id)
+        if self._skin_params_are_neutral(cleaned):
+            if existing:
+                self.stack.remove(existing.id)
+        elif existing:
+            existing.params = cleaned
+        else:
+            label = next((r["label"] for r in self._skin_regions if r["id"] == region_id), region_id)
+            self.stack.add(EditOp.new(
+                "skin_tone_adjust",
+                cleaned,
+                mask_ref=region_id,
+                source_command=f"Skin & Lips: {label}",
+            ))
+        self._register_skin_masks()
+        self._persist_stack()
+        return self.state_response()
 
     # ---- metadata ----
     def get_metadata_context(self) -> dict:
