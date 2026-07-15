@@ -83,9 +83,90 @@ def check_session_adjust_and_export():
     print("[2] Session skin adjustment persists through full-resolution export")
 
 
+def make_shadow_split_face(gap_thickness: int, w: int = 500, h: int = 600) -> np.ndarray:
+    """One face-sized skin region cut by two dark diagonal bands, simulating
+    strong directional side-lighting - the shape of the reported bug (a
+    single-subject portrait with dramatic lighting was detected as 3 separate
+    'people' because the lit/shadowed parts of the same face weren't
+    connected in the raw color-threshold mask)."""
+    img = np.zeros((h, w, 3), dtype=np.float32)
+    img[:, :] = (0.55, 0.5, 0.48)
+    skin = (0.82, 0.6, 0.45)
+    cv2.ellipse(img, (w // 2, h // 2), (140, 190), 0, 0, 360, skin, -1, lineType=cv2.LINE_AA)
+    dark = (0.03, 0.03, 0.04)
+    cv2.line(img, (w // 2 - 90, h // 2 - 200), (w // 2 - 40, h // 2 + 200), dark, thickness=gap_thickness)
+    cv2.line(img, (w // 2 + 20, h // 2 - 200), (w // 2 + 70, h // 2 + 200), dark, thickness=gap_thickness)
+    return np.clip(img, 0.0, 1.0)
+
+
+def make_two_people(gap_px: int, w: int = 900, h: int = 600) -> np.ndarray:
+    """Two clearly separate face-sized skin regions, gap_px apart."""
+    img = np.zeros((h, w, 3), dtype=np.float32)
+    img[:, :] = (0.55, 0.5, 0.48)
+    skin = (0.82, 0.6, 0.45)
+    r = 110
+    cx1 = w // 2 - r - gap_px // 2
+    cx2 = w // 2 + r + gap_px // 2
+    cv2.ellipse(img, (cx1, h // 2), (r, 150), 0, 0, 360, skin, -1, lineType=cv2.LINE_AA)
+    cv2.ellipse(img, (cx2, h // 2), (r, 150), 0, 0, 360, skin, -1, lineType=cv2.LINE_AA)
+    return np.clip(img, 0.0, 1.0)
+
+
+def _person_skin_count(img: np.ndarray) -> int:
+    regions, _masks = skin_analysis.detect_skin_regions(img)
+    return len([r for r in regions if r["group"] == "person" and r["kind"] == "skin"])
+
+
+def check_shadow_split_face_counts_as_one_person():
+    for gap_thickness in (15, 25, 35):
+        n = _person_skin_count(make_shadow_split_face(gap_thickness))
+        assert n == 1, f"a single shadow-fragmented face (gap={gap_thickness}px) " \
+                        f"should count as 1 person, got {n}"
+    print("[3] A single face fragmented by directional-lighting shadow bands "
+          "correctly counts as 1 person, not several")
+
+
+def check_separate_people_stay_separate():
+    for gap_px in (60, 150):
+        n = _person_skin_count(make_two_people(gap_px))
+        assert n == 2, f"two genuinely separate people ({gap_px}px apart) should stay " \
+                        f"2 distinct regions, got {n}"
+    print("[4] Two genuinely separate people are still detected as 2 distinct regions "
+          "(the shadow-merging fix doesn't over-merge real people)")
+
+
+def check_brightness_recovers_crushed_skin():
+    """Regression: a flat additive brightness offset (old formula) could only
+    lift a near-black face to ~0.39 even at max strength - not enough to look
+    like a real recovered face when other edits (exposure/contrast/shadows
+    applied earlier in the stack) crush it toward black. The new formula lifts
+    toward a natural well-lit-skin ceiling: much stronger absolute boost for
+    near-black pixels, and it must never brighten skin that's already at or
+    above that ceiling (no blowing out well-lit skin)."""
+    from backend.engine.ops import skin_tone_adjust
+    mask = np.ones((10, 10), dtype=np.float32)
+
+    crushed = np.full((10, 10, 3), 0.04, dtype=np.float32)
+    recovered = skin_tone_adjust(crushed, mask, brightness=100, strength=100)
+    recovered_value = float(recovered[0, 0, 0])
+    assert recovered_value > 0.5, \
+        f"a near-black face at max brightness should recover to a visible mid-tone, got {recovered_value:.3f}"
+
+    already_bright = np.full((10, 10, 3), 0.9, dtype=np.float32)
+    unchanged = skin_tone_adjust(already_bright, mask, brightness=100, strength=100)
+    assert abs(float(unchanged[0, 0, 0]) - 0.9) < 1e-6, \
+        "skin already brighter than the recovery ceiling must not be pushed further (no blowout)"
+
+    print(f"[5] Brightness recovery: near-black skin (0.04) lifts to {recovered_value:.3f} at max "
+          f"strength (previously capped ~0.39); already-bright skin (0.9) stays untouched")
+
+
 def main():
     check_detection_regions()
     check_session_adjust_and_export()
+    check_shadow_split_face_counts_as_one_person()
+    check_separate_people_stay_separate()
+    check_brightness_recovers_crushed_skin()
     print("\n✅ ALL SKIN TONE CHECKS PASSED")
 
 

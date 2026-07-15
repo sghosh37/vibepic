@@ -79,6 +79,26 @@ def recolor_masked(img: np.ndarray, mask: np.ndarray, target_hue_deg: float,
     return np.clip(cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB), 0.0, 1.0)
 
 
+def _shadow_recovery_lift(img: np.ndarray, amount: float) -> np.ndarray:
+    """Lift (amount > 0) or reduce (amount < 0) brightness by lerping toward a
+    natural ceiling/floor rather than a flat additive offset - a flat offset
+    can't meaningfully rescue a region crushed near-black by earlier edits
+    (shadows/contrast/exposure), while lerping toward a target both gives
+    near-black pixels a much stronger boost (they're further from the target)
+    and can never blow out pixels already at or above the target."""
+    if amount > 0:
+        target = 0.72
+        a = (amount / 100.0) * 0.85
+        boost = np.maximum(0.0, (target - img) * a)
+        return np.clip(img + boost, 0.0, 1.0)
+    elif amount < 0:
+        target = 0.12
+        a = (-amount / 100.0) * 0.85
+        reduction = np.maximum(0.0, (img - target) * a)
+        return np.clip(img - reduction, 0.0, 1.0)
+    return img
+
+
 def skin_tone_adjust(img: np.ndarray, mask: np.ndarray, warmth: float = 0.0,
                      tint: float = 0.0, brightness: float = 0.0,
                      saturation_delta: float = 0.0, strength: float = 70.0) -> np.ndarray:
@@ -103,8 +123,7 @@ def skin_tone_adjust(img: np.ndarray, mask: np.ndarray, warmth: float = 0.0,
         hsv[..., 1] = np.clip(hsv[..., 1] * (1.0 + saturation_delta / 100.0), 0.0, 1.0)
         adjusted = np.clip(cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB), 0.0, 1.0)
 
-    if brightness != 0:
-        adjusted = np.clip(adjusted + (brightness / 100.0) * 0.35, 0.0, 1.0)
+    adjusted = _shadow_recovery_lift(adjusted, brightness)
 
     blend = np.clip(mask.astype(np.float32) * (strength / 100.0), 0.0, 1.0)
     if blend.ndim == 2:

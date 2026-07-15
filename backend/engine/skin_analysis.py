@@ -109,14 +109,30 @@ def detect_skin_regions(img: np.ndarray) -> tuple[list[dict], dict[str, np.ndarr
     skin_soft = _soften_mask(raw_skin)
     binary = skin_soft >= 0.25
 
-    num_labels, labels, stats, _centroids = cv2.connectedComponentsWithStats(binary.astype(np.uint8), 8)
+    # Group into "people" using a heavily dilated copy of the mask, not the
+    # raw mask itself - strong directional lighting routinely splits ONE face
+    # into several disconnected skin-colored islands (a shadowed cheek vs a
+    # lit forehead, an ear cut off by hair, etc.), which connectedComponents
+    # on the undilated mask would otherwise count as separate "people". The
+    # dilation radius scales with the analysis image size so a tight
+    # close-up portrait and a wide group shot both bridge real within-face
+    # gaps without merging genuinely separate people standing apart. Each
+    # region's actual mask (below) is intersected back with the real,
+    # undilated mask - this dilation only affects grouping, never which
+    # pixels get edited.
+    ah, aw = binary.shape[:2]
+    cluster_ksize = max(15, int(round(min(ah, aw) * 0.08))) | 1  # odd, floor 15px
+    cluster_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (cluster_ksize, cluster_ksize))
+    cluster_binary = cv2.dilate(binary.astype(np.uint8), cluster_kernel)
+
+    num_labels, labels, _stats, _centroids = cv2.connectedComponentsWithStats(cluster_binary, 8)
     min_area = max(20, int(MIN_COMPONENT_AREA_FRAC * binary.shape[0] * binary.shape[1]))
 
     components = []
     for label in range(1, num_labels):
-        area = int(stats[label, cv2.CC_STAT_AREA])
-        if area >= min_area:
-            components.append((label, area))
+        real_area = int(((labels == label) & binary).sum())  # real skin pixels, not dilated area
+        if real_area >= min_area:
+            components.append((label, real_area))
     components.sort(key=lambda item: item[1], reverse=True)
 
     regions: list[dict] = []
@@ -125,7 +141,7 @@ def detect_skin_regions(img: np.ndarray) -> tuple[list[dict], dict[str, np.ndarr
     lip_parts = []
 
     for index, (label, area) in enumerate(components, start=1):
-        component_binary = labels == label
+        component_binary = (labels == label) & binary  # real skin pixels in this cluster only
         component_soft = skin_soft * component_binary.astype(np.float32)
         component_soft = _resize_mask(component_soft, (source_h, source_w))
         component_soft = np.clip(component_soft, 0.0, 1.0).astype(np.float32)
