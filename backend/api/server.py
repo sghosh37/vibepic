@@ -222,8 +222,32 @@ class Handler(BaseHTTPRequestHandler):
                 result = session.remove_op(body["id"])
                 self._send_json(result)
 
+            elif self.path == "/api/op/update":
+                result = session.update_op_params(body["id"], body["params"])
+                self._send_json(result)
+
+            elif self.path == "/api/local_adjust/color_bands":
+                result = session.get_local_color_bands(body["id"])
+                self._send_json(result)
+
             elif self.path == "/api/op/toggle":
                 result = session.toggle_op(body["id"], body["enabled"])
+                self._send_json(result)
+
+            elif self.path == "/api/undo":
+                result = session.undo()
+                self._send_json(result)
+
+            elif self.path == "/api/redo":
+                result = session.redo()
+                self._send_json(result)
+
+            elif self.path == "/api/history/jump":
+                result = session.jump_to_history(body["index"])
+                self._send_json(result)
+
+            elif self.path == "/api/history/remove":
+                result = session.remove_history_entry(body["index"])
                 self._send_json(result)
 
             elif self.path == "/api/ai_command":

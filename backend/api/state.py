@@ -5,8 +5,11 @@ complexity - no database, no auth, no sessions-per-user.
 """
 from __future__ import annotations
 import base64
+import copy
 import sys
 import os
+import threading
+import time
 from dataclasses import asdict
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -50,6 +53,56 @@ def _is_singleton_op(op: EditOp) -> bool:
     return op.type in SINGLETON_OP_TYPES and op.mask_ref is None and op.source_command is None
 
 
+# ---- edit history labeling ----
+# Friendly display names for history entries. Multi-param op types also get
+# a FIELD_LABELS entry so a history label can name the specific control that
+# changed (e.g. "Transform: Rotate") rather than just the op type - single
+# param ops are deliberately left out of FIELD_LABELS, since "Exposure:
+# Exposure" would be redundant with the op's own display name.
+OP_DISPLAY_NAMES = {
+    "exposure": "Exposure",
+    "white_balance": "White Balance",
+    "contrast": "Contrast",
+    "saturation": "Saturation",
+    "shadows_highlights": "Shadows & Highlights",
+    "sharpen": "Sharpen",
+    "focus_sharpen": "Focus Sharpen",
+    "transform": "Transform",
+    "crop": "Crop",
+    "local_adjust": "Local Adjustment",
+    "skin_tone_adjust": "Skin & Lips",
+    "hue_target_adjust": "Color Mixer",
+    "recolor_masked": "Recolor",
+}
+FIELD_LABELS = {
+    "white_balance": {"temp_shift": "Temp", "tint_shift": "Tint"},
+    "shadows_highlights": {"shadow_lift": "Shadows", "highlight_recovery": "Highlights"},
+    "transform": {
+        "vertical": "Vertical", "horizontal": "Horizontal", "rotate_deg": "Rotate",
+        "aspect": "Aspect", "scale": "Scale", "x_offset": "X Offset", "y_offset": "Y Offset",
+    },
+    "crop": {"left": "Crop Left", "right": "Crop Right", "top": "Crop Top", "bottom": "Crop Bottom"},
+    "local_adjust": {
+        "exposure_stops": "Exposure", "contrast_amount": "Contrast", "shadow_lift": "Shadows",
+        "highlight_recovery": "Highlights", "temp_shift": "Temp", "tint_shift": "Tint",
+        "saturation_amount": "Saturation", "sharpen_amount": "Sharpen", "brightness": "Recover Shadows",
+        "color_bands": "Color Mixer",
+    },
+}
+MAX_HISTORY_ENTRIES = 200
+
+
+def _changed_field_label(old_params: dict, new_params: dict, field_map: dict, base_label: str) -> str:
+    """Diffs old vs new params (restricted to field_map's keys) and names the
+    single field that changed, e.g. "Transform: Rotate" - falls back to the
+    bare base_label when zero or more than one field changed in this commit
+    (the frontend's shared per-item debounce can bundle several)."""
+    changed = [key for key in field_map if old_params.get(key) != new_params.get(key)]
+    if len(changed) == 1:
+        return f"{base_label}: {field_map[changed[0]]}"
+    return base_label
+
+
 class Session:
     def __init__(self):
         self.stack: EditStack | None = None
@@ -63,6 +116,9 @@ class Session:
         self._pending_ai_ops: list[EditOp] | None = None
         self._skin_regions: list[dict] | None = None
         self._skin_masks: dict[str, np.ndarray] = {}
+        self._history: list[dict] = []
+        self._history_index: int = -1
+        self._lock = threading.Lock()
 
     def reset(self) -> None:
         """Full clean slate - used when the data root is relocated mid-session,
@@ -76,10 +132,28 @@ class Session:
         self._pending_ai_ops = None
         self._skin_regions = None
         self._skin_masks = {}
+        self._reset_history()
 
     def _invalidate_skin_regions(self) -> None:
         self._skin_regions = None
         self._skin_masks = {}
+
+    def _reset_history(self, seed_label: str = "Opened Photo") -> None:
+        """Clears edit history and, if a photo is currently loaded, seeds a
+        baseline snapshot so undo always has a floor to land on. MUST be
+        called from every place a new photo becomes the live self.stack
+        (load(), open_from_library(), and reset() itself) - a photo switch
+        that leaves the previous photo's history live would let undo restore
+        the WRONG photo's ops onto the new stack and silently persist them."""
+        self._history = []
+        self._history_index = -1
+        if self.stack is not None:
+            self._history.append({
+                "label": seed_label,
+                "timestamp": time.time(),
+                "ops": [asdict(o) for o in self.stack.ops],
+            })
+            self._history_index = 0
 
     def load(self, path: str) -> dict:
         # If a library is loaded and this path falls inside it, its edits
@@ -101,6 +175,7 @@ class Session:
         self._current_rel_path = None  # ad-hoc browse never writes into a stale catalog
         self._pending_ai_ops = None  # switching photos discards any unresolved proposal
         self._invalidate_skin_regions()
+        self._reset_history()
         app_state.save_app_state(last_image=path)
         return self.state_response()
 
@@ -149,6 +224,7 @@ class Session:
         self._current_rel_path = rel_path
         self._pending_ai_ops = None  # switching photos discards any unresolved proposal
         self._invalidate_skin_regions()
+        self._reset_history()
         app_state.save_app_state(last_image=abs_path)
         return self.state_response()
 
@@ -168,6 +244,75 @@ class Session:
             catalog.save_catalog(app_state.get_data_root(), self.library_root, self._catalog)
         else:
             self.stack.save()
+
+    def _commit_history(self, label: str) -> None:
+        """Pushes the CURRENT ops state as a new history entry - call this
+        right alongside _persist_stack() from every method that mutates
+        self.stack.ops. Skips pushing if nothing actually changed (e.g. a
+        neutral skin-region edit that was already absent), so no-op commits
+        don't clutter the timeline with duplicate entries."""
+        with self._lock:
+            new_ops = [asdict(o) for o in self.stack.ops]
+            if self._history and self._history[self._history_index]["ops"] == new_ops:
+                return
+            self._history = self._history[: self._history_index + 1]
+            self._history.append({"label": label, "timestamp": time.time(), "ops": new_ops})
+            self._history_index = len(self._history) - 1
+            if len(self._history) > MAX_HISTORY_ENTRIES:
+                overflow = len(self._history) - MAX_HISTORY_ENTRIES
+                self._history = self._history[overflow:]
+                self._history_index -= overflow
+
+    def _restore_history_index(self, index: int) -> dict:
+        """Swaps self.stack.ops in place (never rebuilds self.stack itself,
+        which would silently drop registered skin-region masks and metadata
+        overrides living on the EditStack instance) to a past snapshot.
+        Navigating history is not a new edit - never calls _commit_history."""
+        with self._lock:
+            entry = self._history[index]
+            self.stack.ops = [EditOp(**o) for o in copy.deepcopy(entry["ops"])]
+            self._history_index = index
+            self._persist_stack()
+        return self.state_response()
+
+    def undo(self) -> dict:
+        self._require_loaded()
+        if self._history_index <= 0:
+            raise RuntimeError("Nothing to undo")
+        return self._restore_history_index(self._history_index - 1)
+
+    def redo(self) -> dict:
+        self._require_loaded()
+        if self._history_index >= len(self._history) - 1:
+            raise RuntimeError("Nothing to redo")
+        return self._restore_history_index(self._history_index + 1)
+
+    def jump_to_history(self, index: int) -> dict:
+        self._require_loaded()
+        if not (0 <= index < len(self._history)):
+            raise ValueError("Invalid history index")
+        return self._restore_history_index(index)
+
+    def remove_history_entry(self, index: int) -> dict:
+        self._require_loaded()
+        if not (0 <= index < len(self._history)):
+            raise ValueError("Invalid history index")
+        if index == self._history_index:
+            raise ValueError("Cannot remove the current history entry")
+        with self._lock:
+            del self._history[index]
+            if index < self._history_index:
+                self._history_index -= 1
+        return self.state_response()
+
+    def get_history(self) -> dict:
+        return {
+            "entries": [
+                {"index": i, "label": e["label"], "timestamp": e["timestamp"]}
+                for i, e in enumerate(self._history)
+            ],
+            "current_index": self._history_index,
+        }
 
     def _ensure_skin_regions(self) -> None:
         self._require_loaded()
@@ -211,29 +356,101 @@ class Session:
     def upsert_singleton_op(self, op_type: str, params: dict) -> dict:
         self._require_loaded()
         existing = next((o for o in self.stack.ops if o.type == op_type and _is_singleton_op(o)), None)
+        base_label = OP_DISPLAY_NAMES.get(op_type, op_type)
         if existing:
+            old_params = dict(existing.params)
             existing.params = params
+            # Field-level diffing only makes sense against a PRIOR state - a
+            # brand new op has no prior params, so every field would look
+            # "changed" relative to an empty dict, producing a nonsense
+            # single-field label instead of the correct generic one below.
+            label = _changed_field_label(old_params, params, FIELD_LABELS.get(op_type, {}), base_label)
         else:
             self.stack.add(EditOp.new(op_type, params))
+            label = base_label
         self._persist_stack()
+        self._commit_history(label)
         return self.state_response()
 
     def add_op(self, op_type: str, params: dict, source_command: str | None = None) -> dict:
         self._require_loaded()
         self.stack.add(EditOp.new(op_type, params, source_command=source_command))
+        label = source_command or f"Added {OP_DISPLAY_NAMES.get(op_type, op_type)}"
         self._persist_stack()
+        self._commit_history(label)
         return self.state_response()
 
     def remove_op(self, op_id: str) -> dict:
         self._require_loaded()
+        op = next((o for o in self.stack.ops if o.id == op_id), None)
+        label = f"Removed {OP_DISPLAY_NAMES.get(op.type, op.type)}" if op else "Removed edit"
         self.stack.remove(op_id)
         self._persist_stack()
+        self._commit_history(label)
         return self.state_response()
+
+    def update_op_params(self, op_id: str, params: dict) -> dict:
+        self._require_loaded()
+        op = next((o for o in self.stack.ops if o.id == op_id), None)
+        if op is None:
+            raise ValueError(f"No op with id {op_id}")
+        old_params = dict(op.params)
+        self.stack.update_params(op_id, params)
+        # Diff against op.params AFTER the merge (not the raw incoming
+        # `params`) - EditStack.update_params does a partial-safe dict
+        # .update(), so a caller sending only the one changed field would
+        # otherwise make every OTHER field look like it "changed" (real
+        # value vs the dict.get() default of None for a missing key).
+        label = _changed_field_label(old_params, op.params, FIELD_LABELS.get(op.type, {}),
+                                      OP_DISPLAY_NAMES.get(op.type, op.type))
+        self._persist_stack()
+        self._commit_history(label)
+        return self.state_response()
+
+    def get_local_color_bands(self, op_id: str) -> dict:
+        """Colors present within a single lasso selection (not the whole
+        photo) - the analysis crop is masked to the selection's actual
+        footprint first, not just its bounding box, so a concave/diagonal
+        selection never surfaces a color that isn't really inside it."""
+        self._require_loaded()
+        from backend.engine import color_analysis
+        from backend.engine.ops import _feathered_polygon_mask, _mask_bbox_px
+        op = next((o for o in self.stack.ops if o.id == op_id and o.type == "local_adjust"), None)
+        if op is None:
+            raise ValueError(f"No local_adjust op with id {op_id}")
+
+        points = op.params.get("points") or []
+        feather = op.params.get("feather", 15.0)
+        empty = {"bands": [], "band_width_deg": color_analysis.BAND_WIDTH_DEG}
+        if len(points) < 3:
+            return empty
+
+        h, w = self._decoded_full.shape[:2]
+        mask = _feathered_polygon_mask(h, w, points, feather)
+        if float(mask.max(initial=0.0)) <= 0.0:
+            return empty
+
+        x0, y0, x1, y1 = _mask_bbox_px(mask)
+        crop_img = self._decoded_full[y0:y1, x0:x1]
+        crop_mask = mask[y0:y1, x0:x1]
+        masked_crop = crop_img * crop_mask[..., None]
+
+        detected = color_analysis.detect_present_colors(masked_crop)
+        existing_bands = {b["hue_deg"]: b for b in op.params.get("color_bands", [])}
+        for band in detected:
+            existing = existing_bands.get(band["hue_deg"])
+            band["saturation_delta"] = existing.get("saturation_delta", 0) if existing else 0
+            band["luminance_delta"] = existing.get("luminance_delta", 0) if existing else 0
+        return {"bands": detected, "band_width_deg": color_analysis.BAND_WIDTH_DEG}
 
     def toggle_op(self, op_id: str, enabled: bool) -> dict:
         self._require_loaded()
+        op = next((o for o in self.stack.ops if o.id == op_id), None)
+        verb = "Enabled" if enabled else "Disabled"
+        label = f"{verb} {OP_DISPLAY_NAMES.get(op.type, op.type)}" if op else f"{verb} edit"
         self.stack.set_enabled(op_id, enabled)
         self._persist_stack()
+        self._commit_history(label)
         return self.state_response()
 
     def render_preview_b64(self, ops_override: list[EditOp] | None = None) -> str:
@@ -277,10 +494,12 @@ class Session:
         self._require_loaded()
         if not self._pending_ai_ops:
             raise RuntimeError("No pending AI edit to confirm")
+        label = self._pending_ai_ops[0].source_command or "AI Edit"
         for op in self._pending_ai_ops:
             self.stack.add(op)
         self._pending_ai_ops = None
         self._persist_stack()
+        self._commit_history(label)
         return self.state_response()
 
     def reject_ai_ops(self) -> None:
@@ -347,21 +566,22 @@ class Session:
 
         cleaned = self._sanitize_skin_params(params)
         existing = self._skin_tone_op_for(region_id)
+        region_label = next((r["label"] for r in self._skin_regions if r["id"] == region_id), region_id)
         if self._skin_params_are_neutral(cleaned):
             if existing:
                 self.stack.remove(existing.id)
         elif existing:
             existing.params = cleaned
         else:
-            label = next((r["label"] for r in self._skin_regions if r["id"] == region_id), region_id)
             self.stack.add(EditOp.new(
                 "skin_tone_adjust",
                 cleaned,
                 mask_ref=region_id,
-                source_command=f"Skin & Lips: {label}",
+                source_command=f"Skin & Lips: {region_label}",
             ))
         self._register_skin_masks()
         self._persist_stack()
+        self._commit_history(f"Skin & Lips: {region_label}")
         return self.state_response()
 
     # ---- metadata ----
@@ -421,6 +641,7 @@ class Session:
             else:
                 self.stack.add(EditOp.new("hue_target_adjust", params, source_command=f"Color Mixer: {band_name}"))
         self._persist_stack()
+        self._commit_history(f"Color Mixer: {band_name}")
         return self.state_response()
 
     def state_response(self) -> dict:
@@ -439,6 +660,7 @@ class Session:
                 for o in self.stack.ops
             ],
             "preview_b64": self.render_preview_b64(),
+            "history": self.get_history(),
         }
 
 

@@ -11,6 +11,8 @@ from __future__ import annotations
 import numpy as np
 import cv2
 
+from .color_analysis import BAND_WIDTH_DEG
+
 
 def exposure(img: np.ndarray, stops: float) -> np.ndarray:
     """Shift exposure in photographic stops. +1.0 = double the light."""
@@ -289,6 +291,103 @@ def crop(img: np.ndarray, left: float = 0.0, right: float = 0.0,
     return img[y0:y1, x0:x1].copy()
 
 
+def _feathered_polygon_mask(h: int, w: int, points_pct: list, feather_pct: float) -> np.ndarray:
+    """Soft freehand-lasso mask. points_pct: a list of [x_pct, y_pct] pairs
+    (percentages of image width/height, same convention as crop()). cv2.fillPoly
+    auto-closes the path (connects the last point back to the first), so callers
+    don't need to duplicate the first point. Built as float32 and filled BEFORE
+    blurring - blurring a uint8 mask truncates the soft edge back to a hard one.
+    Feather scales with the polygon's own bounding-box size, not the whole
+    image - otherwise a small selection on a large photo would get blurred
+    almost entirely away, defeating the point of a "local" adjustment."""
+    mask = np.zeros((h, w), dtype=np.float32)
+    if len(points_pct) < 3:
+        return mask
+    pts = np.array([[px / 100.0 * w, py / 100.0 * h] for px, py in points_pct], dtype=np.float32)
+    cv2.fillPoly(mask, [pts.astype(np.int32)], 1.0)
+
+    x0, y0 = pts.min(axis=0)
+    x1, y1 = pts.max(axis=0)
+    sigma = max(1.0, (feather_pct / 100.0) * min(x1 - x0, y1 - y0))
+    return np.clip(cv2.GaussianBlur(mask, (0, 0), sigmaX=sigma), 0.0, 1.0)
+
+
+def _mask_bbox_px(mask: np.ndarray, pad: int = 20) -> tuple[int, int, int, int]:
+    """Padded, clamped pixel bounding box (x0, y0, x1, y1) of a mask's nonzero
+    footprint. Shared by local_adjust's own render-time crop and the local
+    color-band detection in state.py, so the padding/clamping logic can't
+    quietly drift apart between the two. Returns (0, 0, 0, 0) for an
+    all-zero mask."""
+    h, w = mask.shape[:2]
+    ys, xs = np.where(mask > 1e-3)
+    if ys.size == 0:
+        return 0, 0, 0, 0
+    y0, y1 = max(0, int(ys.min()) - pad), min(h, int(ys.max()) + 1 + pad)
+    x0, x1 = max(0, int(xs.min()) - pad), min(w, int(xs.max()) + 1 + pad)
+    return x0, y0, x1, y1
+
+
+def local_adjust(img: np.ndarray, points: list | None = None, feather: float = 15.0,
+                  exposure_stops: float = 0.0, contrast_amount: float = 0.0,
+                  saturation_amount: float = 0.0, temp_shift: float = 0.0, tint_shift: float = 0.0,
+                  shadow_lift: float = 0.0, highlight_recovery: float = 0.0,
+                  sharpen_amount: float = 0.0, brightness: float = 0.0,
+                  color_bands: list | None = None) -> np.ndarray:
+    """Apply a subset of the main panel's own adjustments (exposure, white
+    balance, contrast, saturation, shadows/highlights, sharpen, the
+    shadow-recovery brightness lift, and per-hue-band Color Mixer tweaks),
+    but confined to a user-drawn freehand lasso region instead of the whole
+    frame. Reuses those exact functions rather than reimplementing the math,
+    so this panel's controls always match the main panel's behavior.
+    points: list of [x_pct, y_pct] pairs, percentages of image width/height.
+    color_bands: list of {"hue_deg", "saturation_delta", "luminance_delta"}
+    dicts, same convention as the main Color Mixer's per-band adjustments."""
+    if not points or len(points) < 3:
+        return img
+    color_bands = color_bands or []
+    has_band_effect = any(b.get("saturation_delta", 0) or b.get("luminance_delta", 0) for b in color_bands)
+    if (exposure_stops == 0 and contrast_amount == 0 and saturation_amount == 0 and
+            temp_shift == 0 and tint_shift == 0 and shadow_lift == 0 and
+            highlight_recovery == 0 and sharpen_amount == 0 and brightness == 0 and
+            not has_band_effect):
+        return img
+    h, w = img.shape[:2]
+    mask = _feathered_polygon_mask(h, w, points, feather)
+    if float(mask.max(initial=0.0)) <= 0.0:
+        return img
+
+    x0, y0, x1, y1 = _mask_bbox_px(mask)
+    crop_img = img[y0:y1, x0:x1]
+    crop_mask = mask[y0:y1, x0:x1]
+
+    adjusted = crop_img
+    if exposure_stops != 0:
+        adjusted = exposure(adjusted, exposure_stops)
+    if temp_shift != 0 or tint_shift != 0:
+        adjusted = white_balance(adjusted, temp_shift, tint_shift)
+    if contrast_amount != 0:
+        adjusted = contrast(adjusted, contrast_amount)
+    if saturation_amount != 0:
+        adjusted = saturation(adjusted, saturation_amount)
+    for band in color_bands:
+        sat_d = band.get("saturation_delta", 0)
+        lum_d = band.get("luminance_delta", 0)
+        if sat_d != 0 or lum_d != 0:
+            adjusted = hue_target_adjust(adjusted, band["hue_deg"], BAND_WIDTH_DEG, sat_d, lum_d)
+    if shadow_lift != 0 or highlight_recovery != 0:
+        adjusted = shadows_highlights(adjusted, shadow_lift, highlight_recovery)
+    if sharpen_amount != 0:
+        adjusted = sharpen(adjusted, sharpen_amount)
+    if brightness != 0:
+        adjusted = _shadow_recovery_lift(adjusted, brightness)
+
+    crop_mask3 = crop_mask[..., None]
+    blended_crop = np.clip(crop_img * (1.0 - crop_mask3) + adjusted * crop_mask3, 0.0, 1.0)
+    out = img.copy()
+    out[y0:y1, x0:x1] = blended_crop
+    return out
+
+
 # Registry: maps op "type" string (used in sidecar JSON + Claude tool schema) to function
 OP_REGISTRY = {
     "exposure": exposure,
@@ -303,4 +402,5 @@ OP_REGISTRY = {
     "focus_sharpen": focus_sharpen,
     "transform": transform,
     "crop": crop,
+    "local_adjust": local_adjust,
 }
