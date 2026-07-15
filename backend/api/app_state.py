@@ -63,3 +63,13 @@ def add_recent_library(path: str) -> list[str]:
     recents = recents[:MAX_RECENT_LIBRARIES]
     save_app_state(library_root=path, recent_libraries=recents)
     return recents
+
+
+def remove_recent_library(path: str) -> list[str]:
+    """Drop path from the remembered library folders list. Leaves the current
+    library_root untouched even if it matches - this only affects what shows
+    up in the Recent Folders sidebar, not what's currently loaded."""
+    data = load_app_state()
+    recents = [p for p in data.get("recent_libraries", []) if p != path]
+    save_app_state(recent_libraries=recents)
+    return recents

@@ -263,6 +263,9 @@ class Handler(BaseHTTPRequestHandler):
                 result = session.set_library_root(body["path"])
                 self._send_json(result)
 
+            elif self.path == "/api/library/recent/remove":
+                self._send_json({"recent_libraries": app_state.remove_recent_library(body["path"])})
+
             elif self.path == "/api/library/thumbnail":
                 thumb = session.get_thumbnail(body["rel_path"])
                 self._send_json({"thumb_b64": thumb})

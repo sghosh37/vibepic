@@ -231,9 +231,17 @@
   .tree-item:hover { background: var(--bg-elevated); }
   .tree-item.active { background: var(--accent-dim); color: var(--text-primary); font-weight: 600; }
   .recent-item {
-    font-family: var(--font-mono); font-size: 11px; line-height: 1.4;
-    white-space: normal; word-break: break-all; text-overflow: clip;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
   }
+  .recent-item-label {
+    font-family: var(--font-mono); font-size: 11px; line-height: 1.4; cursor: pointer;
+    white-space: normal; word-break: break-all; flex: 1; min-width: 0;
+  }
+  .recent-item-remove {
+    color: var(--danger); cursor: pointer; font-family: var(--font-mono); background: none;
+    border: none; padding: 2px 5px; font-size: 13px; line-height: 1; flex-shrink: 0;
+  }
+  .recent-item-remove:hover { opacity: 0.7; }
   .tree-empty { color: var(--text-dim); font-size: 11px; padding: 4px 8px; }
 
   #library-grid {
@@ -1800,9 +1808,15 @@ function renderRecentLibraries(recents) {
   recents.forEach(path => {
     const row = document.createElement("div");
     row.className = "tree-item recent-item" + (path === currentLibraryRoot ? " active" : "");
-    row.textContent = path;
-    row.title = path;
-    row.addEventListener("click", () => loadLibraryFolder(path));
+    row.innerHTML = `
+      <span class="recent-item-label" title="${escapeHtml(path)}">${escapeHtml(path)}</span>
+      <button class="recent-item-remove" title="Remove from recent folders">×</button>`;
+    row.querySelector(".recent-item-label").addEventListener("click", () => loadLibraryFolder(path));
+    row.querySelector(".recent-item-remove").addEventListener("click", async e => {
+      e.stopPropagation();
+      const data = await post("/api/library/recent/remove", { path });
+      renderRecentLibraries(data.recent_libraries);
+    });
     els.recentLibrariesList.appendChild(row);
   });
 }
