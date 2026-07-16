@@ -50,7 +50,8 @@ def get_ops(catalog: dict, rel_path: str) -> list[dict]:
 
 
 def set_ops(catalog: dict, rel_path: str, ops: list[dict]) -> None:
-    catalog[rel_path] = {"ops": ops, "metadata": get_metadata(catalog, rel_path)}
+    entry = _entry(catalog, rel_path)
+    catalog[rel_path] = {**entry, "ops": ops}
 
 
 def get_metadata(catalog: dict, rel_path: str) -> dict:
@@ -58,7 +59,21 @@ def get_metadata(catalog: dict, rel_path: str) -> dict:
 
 
 def set_metadata(catalog: dict, rel_path: str, metadata: dict) -> None:
-    catalog[rel_path] = {"ops": get_ops(catalog, rel_path), "metadata": metadata}
+    entry = _entry(catalog, rel_path)
+    catalog[rel_path] = {**entry, "metadata": metadata}
+
+
+def get_history(catalog: dict, rel_path: str) -> list[dict]:
+    return _entry(catalog, rel_path).get("history", [])
+
+
+def get_history_index(catalog: dict, rel_path: str) -> int:
+    return _entry(catalog, rel_path).get("history_index", -1)
+
+
+def set_history(catalog: dict, rel_path: str, history: list[dict], history_index: int) -> None:
+    entry = _entry(catalog, rel_path)
+    catalog[rel_path] = {**entry, "history": history, "history_index": history_index}
 
 
 def migrate_sidecar_if_present(abs_path: str, rel_path: str, catalog: dict) -> bool:
@@ -73,5 +88,7 @@ def migrate_sidecar_if_present(abs_path: str, rel_path: str, catalog: dict) -> b
     catalog[rel_path] = {
         "ops": [asdict(o) for o in stack.ops],
         "metadata": stack.metadata_overrides,
+        "history": stack.history,
+        "history_index": stack.history_index,
     }
     return True

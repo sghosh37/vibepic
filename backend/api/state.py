@@ -139,12 +139,19 @@ class Session:
         self._skin_masks = {}
 
     def _reset_history(self, seed_label: str = "Opened Photo") -> None:
-        """Clears edit history and, if a photo is currently loaded, seeds a
-        baseline snapshot so undo always has a floor to land on. MUST be
-        called from every place a new photo becomes the live self.stack
-        (load(), open_from_library(), and reset() itself) - a photo switch
-        that leaves the previous photo's history live would let undo restore
-        the WRONG photo's ops onto the new stack and silently persist them."""
+        """Restores the timeline persisted alongside self.stack's ops (see
+        _persist_stack), or if none exists (a sidecar/catalog entry written
+        before history persistence existed, or a genuinely new photo), seeds
+        a fresh baseline snapshot so undo always has a floor to land on.
+        MUST be called from every place a new photo becomes the live
+        self.stack (load(), open_from_library(), and reset() itself) - a
+        photo switch that leaves the previous photo's history live would let
+        undo restore the WRONG photo's ops onto the new stack and silently
+        persist them."""
+        if self.stack is not None and self.stack.history:
+            self._history = self.stack.history
+            self._history_index = min(max(self.stack.history_index, 0), len(self._history) - 1)
+            return
         self._history = []
         self._history_index = -1
         if self.stack is not None:
@@ -220,6 +227,8 @@ class Session:
         stack = EditStack(abs_path)
         stack.ops = [EditOp(**o) for o in catalog.get_ops(self._catalog, rel_path)]
         stack.metadata_overrides = catalog.get_metadata(self._catalog, rel_path)
+        stack.history = catalog.get_history(self._catalog, rel_path)
+        stack.history_index = catalog.get_history_index(self._catalog, rel_path)
         self.stack = stack
         self._current_rel_path = rel_path
         self._pending_ai_ops = None  # switching photos discards any unresolved proposal
@@ -238,19 +247,29 @@ class Session:
             raise RuntimeError("No image loaded yet")
 
     def _persist_stack(self) -> None:
+        # Sync the in-memory timeline onto the stack object so it round-trips
+        # through EditStack.save()/catalog.set_history() alongside ops and
+        # metadata - callers that mutate self._history (_commit_history,
+        # _restore_history_index, remove_history_entry) MUST do so before
+        # calling this, or the persisted copy will lag by one change.
+        self.stack.history = self._history
+        self.stack.history_index = self._history_index
         if self._current_rel_path is not None:
             catalog.set_ops(self._catalog, self._current_rel_path, [asdict(o) for o in self.stack.ops])
             catalog.set_metadata(self._catalog, self._current_rel_path, self.stack.metadata_overrides)
+            catalog.set_history(self._catalog, self._current_rel_path, self._history, self._history_index)
             catalog.save_catalog(app_state.get_data_root(), self.library_root, self._catalog)
         else:
             self.stack.save()
 
     def _commit_history(self, label: str) -> None:
         """Pushes the CURRENT ops state as a new history entry - call this
-        right alongside _persist_stack() from every method that mutates
-        self.stack.ops. Skips pushing if nothing actually changed (e.g. a
-        neutral skin-region edit that was already absent), so no-op commits
-        don't clutter the timeline with duplicate entries."""
+        BEFORE _persist_stack() from every method that mutates self.stack.ops
+        (order matters now that _persist_stack writes self._history to disk
+        too - calling it first would persist the previous, stale timeline).
+        Skips pushing if nothing actually changed (e.g. a neutral
+        skin-region edit that was already absent), so no-op commits don't
+        clutter the timeline with duplicate entries."""
         with self._lock:
             new_ops = [asdict(o) for o in self.stack.ops]
             if self._history and self._history[self._history_index]["ops"] == new_ops:
@@ -303,6 +322,7 @@ class Session:
             del self._history[index]
             if index < self._history_index:
                 self._history_index -= 1
+        self._persist_stack()
         return self.state_response()
 
     def get_history(self) -> dict:
@@ -368,16 +388,16 @@ class Session:
         else:
             self.stack.add(EditOp.new(op_type, params))
             label = base_label
-        self._persist_stack()
         self._commit_history(label)
+        self._persist_stack()
         return self.state_response()
 
     def add_op(self, op_type: str, params: dict, source_command: str | None = None) -> dict:
         self._require_loaded()
         self.stack.add(EditOp.new(op_type, params, source_command=source_command))
         label = source_command or f"Added {OP_DISPLAY_NAMES.get(op_type, op_type)}"
-        self._persist_stack()
         self._commit_history(label)
+        self._persist_stack()
         return self.state_response()
 
     def remove_op(self, op_id: str) -> dict:
@@ -385,8 +405,8 @@ class Session:
         op = next((o for o in self.stack.ops if o.id == op_id), None)
         label = f"Removed {OP_DISPLAY_NAMES.get(op.type, op.type)}" if op else "Removed edit"
         self.stack.remove(op_id)
-        self._persist_stack()
         self._commit_history(label)
+        self._persist_stack()
         return self.state_response()
 
     def update_op_params(self, op_id: str, params: dict) -> dict:
@@ -403,8 +423,8 @@ class Session:
         # value vs the dict.get() default of None for a missing key).
         label = _changed_field_label(old_params, op.params, FIELD_LABELS.get(op.type, {}),
                                       OP_DISPLAY_NAMES.get(op.type, op.type))
-        self._persist_stack()
         self._commit_history(label)
+        self._persist_stack()
         return self.state_response()
 
     def get_local_color_bands(self, op_id: str) -> dict:
@@ -449,8 +469,8 @@ class Session:
         verb = "Enabled" if enabled else "Disabled"
         label = f"{verb} {OP_DISPLAY_NAMES.get(op.type, op.type)}" if op else f"{verb} edit"
         self.stack.set_enabled(op_id, enabled)
-        self._persist_stack()
         self._commit_history(label)
+        self._persist_stack()
         return self.state_response()
 
     def render_preview_b64(self, ops_override: list[EditOp] | None = None) -> str:
@@ -498,8 +518,8 @@ class Session:
         for op in self._pending_ai_ops:
             self.stack.add(op)
         self._pending_ai_ops = None
-        self._persist_stack()
         self._commit_history(label)
+        self._persist_stack()
         return self.state_response()
 
     def reject_ai_ops(self) -> None:
@@ -580,8 +600,8 @@ class Session:
                 source_command=f"Skin & Lips: {region_label}",
             ))
         self._register_skin_masks()
-        self._persist_stack()
         self._commit_history(f"Skin & Lips: {region_label}")
+        self._persist_stack()
         return self.state_response()
 
     # ---- metadata ----
@@ -640,8 +660,8 @@ class Session:
                 self.stack.update_params(existing.id, params)
             else:
                 self.stack.add(EditOp.new("hue_target_adjust", params, source_command=f"Color Mixer: {band_name}"))
-        self._persist_stack()
         self._commit_history(f"Color Mixer: {band_name}")
+        self._persist_stack()
         return self.state_response()
 
     def state_response(self) -> dict:

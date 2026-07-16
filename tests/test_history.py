@@ -223,6 +223,64 @@ def check_two_lasso_selections_produce_distinct_history_entries():
           f"({[l for l in labels if 'Local Adjustment' in l]}), undo steps back through them correctly")
 
 
+def check_history_survives_restart_sidecar():
+    """History used to live only in Session._history (in-memory), reset to a
+    single "Opened Photo" baseline on every load() - so reopening a photo in
+    a new process always showed a flat timeline even though its ops (and
+    everything else) correctly persisted. Now history/history_index round-trip
+    through the sidecar's "history" key alongside ops, same as the ai_command
+    restart-persistence check does for the catalog path below."""
+    session1 = Session()
+    src = _fresh_source("restart_sidecar.png")
+    session1.load(src)
+    session1.upsert_singleton_op("exposure", {"stops": 0.4})
+    session1.upsert_singleton_op("contrast", {"amount": 15})
+    session1.undo()  # land mid-timeline, not at the tip - restart must resume here, not at the tip
+    before = session1.state_response()["history"]
+
+    session2 = Session()  # simulate an app restart: brand new Session
+    after = session2.load(src)["history"]
+    assert [e["label"] for e in after["entries"]] == [e["label"] for e in before["entries"]], \
+        f"expected the persisted timeline to survive a restart, got {after['entries']}"
+    assert after["current_index"] == before["current_index"] == 1, \
+        "restart must resume at the same point in the timeline (mid-undo), not snap back to the tip"
+    print("[9] history survives a restart for a sidecar-backed (ad-hoc) photo, resuming at the same point")
+
+
+def check_history_survives_restart_library():
+    """Same regression as above, for the library-catalog storage path
+    instead of a sidecar - the two are written by separate code paths in
+    _persist_stack() and must both carry history."""
+    lib_root = os.path.join(TEST_DIR, "restart_lib")
+    data_root = os.path.join(TEST_DIR, "restart_lib_dataroot")
+    import shutil
+    shutil.rmtree(lib_root, ignore_errors=True)
+    shutil.rmtree(data_root, ignore_errors=True)
+    os.makedirs(lib_root, exist_ok=True)
+    photo_path = os.path.join(lib_root, "photo.png")
+    cv2.imwrite(photo_path, np.full((100, 100, 3), (120, 140, 160), dtype=np.uint8))
+
+    orig_get_data_root = app_state.get_data_root
+    app_state.get_data_root = lambda: data_root
+    try:
+        session1 = Session()
+        session1.set_library_root(lib_root)
+        session1.open_from_library("photo.png")
+        session1.upsert_singleton_op("exposure", {"stops": 0.6})
+        session1.upsert_singleton_op("saturation", {"amount": -10})
+        before = session1.state_response()["history"]
+
+        session2 = Session()
+        session2.set_library_root(lib_root)
+        after = session2.open_from_library("photo.png")["history"]
+        assert [e["label"] for e in after["entries"]] == [e["label"] for e in before["entries"]], \
+            f"expected the persisted timeline to survive a restart, got {after['entries']}"
+        assert after["current_index"] == before["current_index"] == 2
+        print("[10] history survives a restart for a library-catalog-backed photo")
+    finally:
+        app_state.get_data_root = orig_get_data_root
+
+
 def main():
     orig_get_data_root = app_state.get_data_root
     app_state.get_data_root = lambda: TEST_DIR
@@ -235,6 +293,8 @@ def main():
         check_remove_history_entry()
         check_photo_switch_resets_history()
         check_two_lasso_selections_produce_distinct_history_entries()
+        check_history_survives_restart_sidecar()
+        check_history_survives_restart_library()
         print("\n✅ ALL HISTORY CHECKS PASSED")
     finally:
         app_state.get_data_root = orig_get_data_root

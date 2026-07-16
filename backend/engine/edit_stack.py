@@ -48,6 +48,12 @@ class EditStack:
         self.ops: list[EditOp] = []
         self._masks: dict[str, np.ndarray] = {}  # loaded lazily, id -> mask array
         self.metadata_overrides: dict[str, str] = {}
+        # Session's undo/redo timeline (list of {label, timestamp, ops}
+        # snapshots) - carried on the EditStack purely so it round-trips
+        # through save()/load() the same way ops/metadata do. EditStack
+        # itself never reads or writes these; Session owns all the logic.
+        self.history: list[dict] = []
+        self.history_index: int = -1
 
     # ---- mutation ----
     def add(self, op: EditOp) -> None:
@@ -129,6 +135,8 @@ class EditStack:
             "source_path": self.source_path,
             "ops": [asdict(o) for o in self.ops],
             "metadata": self.metadata_overrides,
+            "history": self.history,
+            "history_index": self.history_index,
         }
         with open(self.sidecar_path(), "w") as f:
             json.dump(data, f, indent=2)
@@ -142,4 +150,6 @@ class EditStack:
                 data = json.load(f)
             stack.ops = [EditOp(**o) for o in data.get("ops", [])]
             stack.metadata_overrides = data.get("metadata", {})
+            stack.history = data.get("history", [])
+            stack.history_index = data.get("history_index", -1)
         return stack
