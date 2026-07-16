@@ -55,6 +55,16 @@ export function deactivateMaskTool(name) {
 // shape's own onDragEnd.
 export function startMaskShapeDrag(clientX, clientY) {
   if (!activeMaskTool || !dragTools[activeMaskTool]) return;
+  // Idempotent: a real physical drag over #preview-img can trigger the
+  // browser's own native image-drag machinery mid-gesture (confirmed via a
+  // real user's console log - draggable="false" on the img is the primary
+  // fix, but this guard is a cheap, permanent backstop for any browser/
+  // input-device quirk that still slips an extra mousedown in before the
+  // real mouseup). Without it, a spurious second mousedown here would
+  // silently reset every drag-based shape's anchor point to wherever the
+  // cursor currently is - often right next to the real mouseup - making a
+  // perfectly good drag look "too short" and get rejected.
+  if (isDraggingMaskShape) return;
   isDraggingMaskShape = true;
   dragTools[activeMaskTool].onDragStart(clientX, clientY);
 }
