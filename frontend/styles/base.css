@@ -1,0 +1,130 @@
+  :root {
+    --bg-app: #f7f7f7;
+    --bg-panel: #ffffff;
+    --bg-elevated: #eeeeee;
+    --border: #e0e0e0;
+    --text-primary: #1c1c1c;
+    --text-secondary: #6e6e6e;
+    --text-dim: #a6a6a6;
+    --accent: #c1272d;
+    --accent-dim: #e8b3b5;
+    --danger: #7a1f1f;
+    --font-ui: -apple-system, "Segoe UI", system-ui, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg-app); color: var(--text-primary);
+    font-family: var(--font-ui); height: 100vh; display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; gap: 18px;
+    padding: 12px 18px; border-bottom: 1px solid var(--border); background: var(--bg-panel);
+    flex-shrink: 0;
+  }
+  .brand { font-weight: 700; letter-spacing: 0.04em; font-size: 15px; }
+  .brand span { color: var(--accent); }
+  button {
+    background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border);
+    border-radius: 4px; padding: 7px 14px; font-size: 13px; cursor: pointer; font-family: var(--font-ui);
+  }
+  button:hover { border-color: var(--accent-dim); }
+  button.primary { background: var(--accent); color: #ffffff; border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { filter: brightness(1.08); }
+  button:disabled { opacity: 0.35; cursor: not-allowed; }
+  #path-label, #library-path-label {
+    color: var(--text-secondary); font-size: 12px; font-family: var(--font-mono);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  #tab-bar { display: flex; gap: 4px; }
+  .tab-btn {
+    background: transparent; border: 1px solid transparent; color: var(--text-secondary);
+    font-weight: 600; font-size: 13px;
+  }
+  .tab-btn.active { background: var(--bg-elevated); color: var(--text-primary); border-color: var(--border); }
+
+  .view { display: none; flex: 1; min-height: 0; flex-direction: column; }
+  .view.active { display: flex; }
+
+  .view-toolbar {
+    display: flex; align-items: center; gap: 14px; padding: 10px 18px;
+    border-bottom: 1px solid var(--border); background: var(--bg-panel); flex-shrink: 0;
+  }
+  .toolbar-spacer { flex: 1; }
+  #data-root-label {
+    color: var(--text-dim); font-size: 11px; font-family: var(--font-mono);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px;
+  }
+
+  main { display: flex; flex: 1; min-height: 0; }
+  #canvas-area {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    background: #e8e8e8; position: relative; padding: 24px; overflow: hidden;
+  }
+  #zoom-viewport {
+    width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; cursor: grab; position: relative;
+  }
+  #zoom-viewport.panning { cursor: grabbing; }
+  #zoom-viewport.zoomed-in { cursor: grab; }
+  #zoom-viewport.selecting { cursor: crosshair; }
+  #lasso-overlay {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 3; display: none;
+  }
+  #lasso-polygon {
+    fill: rgba(255, 200, 60, 0.18); stroke: var(--accent); stroke-width: 1.5;
+    stroke-dasharray: 4 3; stroke-linejoin: round;
+  }
+  #preview-img {
+    max-width: 100%; max-height: 100%; box-shadow: 0 8px 40px rgba(0,0,0,0.15); border-radius: 2px;
+    transform-origin: center center; user-select: none; -webkit-user-drag: none;
+  }
+  #empty-state { color: var(--text-dim); font-size: 13px; text-align: center; }
+  #empty-state .big { font-size: 32px; margin-bottom: 10px; color: var(--text-dim); }
+
+  #zoom-controls {
+    position: absolute; bottom: 16px; right: 16px; z-index: 2;
+    display: flex; align-items: center; gap: 4px;
+    background: var(--bg-panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px; box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+  }
+  #zoom-controls button { padding: 5px 10px; font-size: 13px; }
+  #zoom-level {
+    font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary);
+    min-width: 44px; text-align: center; cursor: pointer;
+  }
+  #zoom-level:hover { color: var(--text-primary); }
+
+  #panel { width: 280px; border-left: 1px solid var(--border); background: var(--bg-panel); overflow-y: auto; flex-shrink: 0; }
+  .section { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .section-label { font-size: 9px; letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; margin-bottom: 7px; }
+
+  .collapsible-header {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 14px; background: none; border: none; border-bottom: 1px solid var(--border);
+    border-radius: 0; font-size: 10px; letter-spacing: 0.07em; text-transform: uppercase;
+    color: var(--text-primary); cursor: pointer; font-family: var(--font-ui); font-weight: 600;
+  }
+  .collapsible-header:hover { background: var(--bg-elevated); border-color: var(--border); }
+  .collapsible-header .chevron { color: var(--text-dim); transition: transform 0.15s; font-family: var(--font-ui); font-size: 9px; }
+  .collapsible-group:not(.open) .chevron { transform: rotate(-90deg); }
+  .collapsible-group:not(.open) .collapsible-body { display: none; }
+
+  /* One-line control: label | slider | value, all in a single flex row - lets
+     many more controls fit in the panel than the old label-above-slider layout. */
+  .slider-row { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+  .slider-row:last-child { margin-bottom: 0; }
+  .slider-row label {
+    font-size: 10.5px; color: var(--text-secondary); width: 60px; flex-shrink: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    cursor: pointer; user-select: none;
+  }
+  .slider-row label:hover { color: var(--text-primary); }
+  .slider-row.has-ai-edit label { color: var(--accent); font-weight: 600; }
+  .slider-row.has-ai-edit label:hover { color: var(--accent); filter: brightness(1.15); }
+
+  footer { padding: 10px 18px; display: flex; justify-content: flex-end; background: var(--bg-panel); flex-shrink: 0; }
+

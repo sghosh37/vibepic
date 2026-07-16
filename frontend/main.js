@@ -1,0 +1,16 @@
+// Entry point - loaded via <script type="module" src="main.js"> in
+// index.html's <head>. Module scripts defer until after HTML parsing
+// regardless of placement, so the various top-level document.getElementById
+// calls throughout these modules are safe.
+import "./core/tabs.js";
+import "./tabs/library.js";
+import "./tabs/develop/index.js";
+import "./tabs/edit.js";
+import "./tabs/release.js";
+import { fetchAppState, restoreFromAppState, refreshDataRootLabel } from "./bootstrap.js";
+
+// --- startup ---
+(async function init() {
+  await refreshDataRootLabel();
+  await restoreFromAppState(await fetchAppState());
+})();

@@ -1,0 +1,5 @@
+  #release-view .placeholder {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    color: var(--text-dim); font-size: 13px; text-align: center;
+  }
+  #release-subtabs { display: flex; gap: 4px; padding: 10px 18px; border-bottom: 1px solid var(--border); }

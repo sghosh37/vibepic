@@ -8,11 +8,13 @@ Then open http://127.0.0.1:8756 in your browser.
 """
 from __future__ import annotations
 import json
+import mimetypes
 import os
 import subprocess
 import sys
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
@@ -23,6 +25,7 @@ from backend.engine import ai_command
 FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "frontend")
 PORT = 8756
 IS_MACOS = sys.platform == "darwin"
+EXPLICIT_CONTENT_TYPES = {".js": "text/javascript", ".css": "text/css"}
 
 
 def _escape_applescript_string(value: str) -> str:
@@ -174,6 +177,41 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _serve_static(self, url_path: str) -> bool:
+        """Serve a file under FRONTEND_DIR for the frontend's ES module/CSS
+        requests (main.js, core/api.js, styles/base.css, etc.) - the frontend
+        used to be one file with no other assets to serve, so this didn't
+        exist before. Returns False (caller should 404) if the path doesn't
+        resolve to a real file inside FRONTEND_DIR, including on any path
+        traversal attempt."""
+        rel = urlsplit(url_path).path.lstrip("/")
+        frontend_real = os.path.realpath(FRONTEND_DIR)
+        abs_path = os.path.realpath(os.path.join(FRONTEND_DIR, rel))
+        try:
+            if os.path.commonpath([abs_path, frontend_real]) != frontend_real:
+                return False
+        except ValueError:
+            return False  # e.g. different drive on Windows - definitely not inside
+        if not os.path.isfile(abs_path):
+            return False
+
+        ext = os.path.splitext(abs_path)[1]
+        # mimetypes' .js mapping is platform-dependent on some systems -
+        # hardcode the two types that matter for ES modules/CSS to load at all.
+        content_type = EXPLICIT_CONTENT_TYPES.get(ext) or mimetypes.guess_type(abs_path)[0] or "application/octet-stream"
+        with open(abs_path, "rb") as f:
+            body = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        # Same reasoning as _serve_frontend's no-store, but matters more here:
+        # with N files, a stale cached copy of just one module silently
+        # mismatches the others instead of an all-or-nothing staleness.
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+        return True
+
     def do_GET(self):
         try:
             if self.path == "/" or self.path == "/index.html":
@@ -192,6 +230,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(session.get_skin_regions())
             elif self.path == "/api/export/dimensions":
                 self._send_json(session.get_export_dimensions())
+            elif self._serve_static(self.path):
+                pass
             else:
                 self._send_json({"error": "not found"}, 404)
         except Exception as e:
