@@ -70,11 +70,11 @@
   #zoom-viewport.panning { cursor: grabbing; }
   #zoom-viewport.zoomed-in { cursor: grab; }
   #zoom-viewport.selecting { cursor: crosshair; }
-  #lasso-overlay {
+  #mask-overlay {
     position: absolute; inset: 0; width: 100%; height: 100%;
     pointer-events: none; z-index: 3; display: none;
   }
-  #lasso-polygon {
+  #mask-polygon {
     fill: rgba(255, 200, 60, 0.18); stroke: var(--accent); stroke-width: 1.5;
     stroke-dasharray: 4 3; stroke-linejoin: round;
   }

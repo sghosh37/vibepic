@@ -14,14 +14,15 @@
   .skin-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
   .skin-actions button { padding: 5px 9px; font-size: 11px; }
 
-  #draw-selection-btn { width: 100%; margin-bottom: 8px; padding: 7px 8px; font-size: 12px; }
-  #draw-selection-btn.active { background: var(--accent); color: var(--bg-panel); }
-  #lasso-hint { color: var(--accent); font-size: 11px; margin-bottom: 8px; }
-  .local-adj-item { margin-bottom: 11px; padding-bottom: 11px; border-bottom: 1px solid var(--border); }
-  .local-adj-item:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
-  .local-adj-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
-  .local-adj-head .name { font-size: 11px; font-weight: 600; color: var(--text-primary); }
-  .local-adj-head .del { color: var(--danger); cursor: pointer; font-family: var(--font-mono); background: none; border: none; padding: 2px 6px; font-size: 10.5px; }
+  #mask-tool-row { display: flex; gap: 6px; margin-bottom: 8px; }
+  .mask-tool-btn { flex: 1; padding: 7px 4px; font-size: 12px; }
+  .mask-tool-btn.active { background: var(--accent); color: var(--bg-panel); }
+  #mask-hint { color: var(--accent); font-size: 11px; margin-bottom: 8px; }
+  .mask-item { margin-bottom: 11px; padding-bottom: 11px; border-bottom: 1px solid var(--border); }
+  .mask-item:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+  .mask-item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .mask-item-head .name { font-size: 11px; font-weight: 600; color: var(--text-primary); }
+  .mask-item-head .del { color: var(--danger); cursor: pointer; font-family: var(--font-mono); background: none; border: none; padding: 2px 6px; font-size: 10.5px; }
   .val-input {
     font-family: var(--font-mono); font-size: 11px; color: var(--accent); text-align: right;
     width: 38px; flex-shrink: 0; background: transparent; border: 1px solid transparent; border-radius: 3px;

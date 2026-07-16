@@ -266,8 +266,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = session.update_op_params(body["id"], body["params"])
                 self._send_json(result)
 
-            elif self.path == "/api/local_adjust/color_bands":
-                result = session.get_local_color_bands(body["id"])
+            elif self.path == "/api/mask/color_bands":
+                result = session.get_mask_color_bands(body["id"])
                 self._send_json(result)
 
             elif self.path == "/api/op/toggle":

@@ -204,8 +204,10 @@ def check_two_lasso_selections_produce_distinct_history_entries():
 
     labels = [e["label"] for e in data["history"]["entries"]]
     assert labels.count("Local Adjustment") == 2, f"expected 2 distinct creation entries, got {labels}"
-    assert "Local Adjustment: Exposure" in labels, f"expected a distinct Exposure-update entry, got {labels}"
-    assert "Local Adjustment: Contrast" in labels, f"expected a distinct Contrast-update entry, got {labels}"
+    # Update-derived labels come from OP_DISPLAY_NAMES (the creation labels
+    # above don't, since add_op's caller passed an explicit source_command).
+    assert "Mask: Lasso: Exposure" in labels, f"expected a distinct Exposure-update entry, got {labels}"
+    assert "Mask: Lasso: Contrast" in labels, f"expected a distinct Contrast-update entry, got {labels}"
 
     session.undo()  # revert op2's contrast change
     after_undo1 = session.state_response()
@@ -220,7 +222,8 @@ def check_two_lasso_selections_produce_distinct_history_entries():
     assert op1_after2["params"]["exposure_stops"] == 0.0, "undo should revert op1's exposure change"
 
     print(f"[8] two independent lasso selections each get distinctly-labeled history entries "
-          f"({[l for l in labels if 'Local Adjustment' in l]}), undo steps back through them correctly")
+          f"({[l for l in labels if 'Local Adjustment' in l or 'Mask: Lasso' in l]}), "
+          f"undo steps back through them correctly")
 
 
 def check_history_survives_restart_sidecar():

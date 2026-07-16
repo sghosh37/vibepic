@@ -160,13 +160,13 @@ def check_local_color_bands_are_mask_aware():
         }, source_command="Local Adjustment")
         op = next(o for o in data["ops"] if o["type"] == "local_adjust")
 
-        bands = session.get_local_color_bands(op["id"])["bands"]
+        bands = session.get_mask_color_bands(op["id"])["bands"]
         band_names = {b["name"] for b in bands}
         assert "Red" in band_names, f"Red (included, top-left) should be detected, got {band_names}"
         assert "Green" in band_names, f"Green (included, bottom half) should be detected, got {band_names}"
         assert "Blue" not in band_names, \
             f"Blue (excluded top-right, but WITHIN the L's bounding box) must not be detected - mask-awareness regression, got {band_names}"
-        print(f"[8] get_local_color_bands: L-shaped selection correctly excludes the off-selection "
+        print(f"[8] get_mask_color_bands: L-shaped selection correctly excludes the off-selection "
               f"color within its own bounding box (detected: {sorted(band_names)})")
     finally:
         app_state.get_data_root = orig_get_data_root

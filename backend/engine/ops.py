@@ -327,23 +327,23 @@ def _mask_bbox_px(mask: np.ndarray, pad: int = 20) -> tuple[int, int, int, int]:
     return x0, y0, x1, y1
 
 
-def local_adjust(img: np.ndarray, points: list | None = None, feather: float = 15.0,
-                  exposure_stops: float = 0.0, contrast_amount: float = 0.0,
-                  saturation_amount: float = 0.0, temp_shift: float = 0.0, tint_shift: float = 0.0,
-                  shadow_lift: float = 0.0, highlight_recovery: float = 0.0,
-                  sharpen_amount: float = 0.0, brightness: float = 0.0,
-                  color_bands: list | None = None) -> np.ndarray:
-    """Apply a subset of the main panel's own adjustments (exposure, white
-    balance, contrast, saturation, shadows/highlights, sharpen, the
-    shadow-recovery brightness lift, and per-hue-band Color Mixer tweaks),
-    but confined to a user-drawn freehand lasso region instead of the whole
-    frame. Reuses those exact functions rather than reimplementing the math,
-    so this panel's controls always match the main panel's behavior.
-    points: list of [x_pct, y_pct] pairs, percentages of image width/height.
-    color_bands: list of {"hue_deg", "saturation_delta", "luminance_delta"}
-    dicts, same convention as the main Color Mixer's per-band adjustments."""
-    if not points or len(points) < 3:
-        return img
+def _apply_masked_adjustments(img: np.ndarray, mask: np.ndarray, exposure_stops: float = 0.0,
+                               contrast_amount: float = 0.0, saturation_amount: float = 0.0,
+                               temp_shift: float = 0.0, tint_shift: float = 0.0,
+                               shadow_lift: float = 0.0, highlight_recovery: float = 0.0,
+                               sharpen_amount: float = 0.0, brightness: float = 0.0,
+                               color_bands: list | None = None) -> np.ndarray:
+    """Shared by every mask shape (local_adjust and friends): given an
+    already-built mask, crop to its bbox, apply the same subset of the main
+    panel's own adjustment functions (exposure, white balance, contrast,
+    saturation, shadows/highlights, sharpen, the shadow-recovery brightness
+    lift, and per-hue-band Color Mixer tweaks) used everywhere else in this
+    file, and alpha-blend the result back using the mask as per-pixel
+    opacity. Reuses those exact functions rather than reimplementing the
+    math, so every mask shape's controls always match the main panel's
+    behavior. color_bands: list of {"hue_deg", "saturation_delta",
+    "luminance_delta"} dicts, same convention as the main Color Mixer's
+    per-band adjustments."""
     color_bands = color_bands or []
     has_band_effect = any(b.get("saturation_delta", 0) or b.get("luminance_delta", 0) for b in color_bands)
     if (exposure_stops == 0 and contrast_amount == 0 and saturation_amount == 0 and
@@ -351,8 +351,6 @@ def local_adjust(img: np.ndarray, points: list | None = None, feather: float = 1
             highlight_recovery == 0 and sharpen_amount == 0 and brightness == 0 and
             not has_band_effect):
         return img
-    h, w = img.shape[:2]
-    mask = _feathered_polygon_mask(h, w, points, feather)
     if float(mask.max(initial=0.0)) <= 0.0:
         return img
 
@@ -386,6 +384,36 @@ def local_adjust(img: np.ndarray, points: list | None = None, feather: float = 1
     out = img.copy()
     out[y0:y1, x0:x1] = blended_crop
     return out
+
+
+def local_adjust(img: np.ndarray, points: list | None = None, feather: float = 15.0,
+                  **tone_kwargs) -> np.ndarray:
+    """The Lasso mask shape: a user-drawn freehand region. Builds its own
+    mask, then hands off to _apply_masked_adjustments for the shared math
+    every mask shape reuses. points: list of [x_pct, y_pct] pairs,
+    percentages of image width/height. See _apply_masked_adjustments for the
+    remaining accepted kwargs (exposure_stops, contrast_amount, ...,
+    color_bands)."""
+    if not points or len(points) < 3:
+        return img
+    h, w = img.shape[:2]
+    mask = _feathered_polygon_mask(h, w, points, feather)
+    return _apply_masked_adjustments(img, mask, **tone_kwargs)
+
+
+def _local_adjust_mask_builder(params: dict, h: int, w: int) -> np.ndarray:
+    return _feathered_polygon_mask(h, w, params.get("points") or [], params.get("feather", 15.0))
+
+
+# Maps mask op type -> (params, h, w) -> mask, for callers that need JUST the
+# mask, not a full render (e.g. state.py's per-mask Color Mixer color-band
+# detection, which needs to know a mask's footprint without re-deriving the
+# fill/blur logic a second time outside this file). Each mask op function
+# above already builds its own mask internally too - this registry exists so
+# external callers don't have to duplicate that per-shape logic themselves.
+MASK_BUILDERS = {
+    "local_adjust": _local_adjust_mask_builder,
+}
 
 
 # Registry: maps op "type" string (used in sidecar JSON + Claude tool schema) to function

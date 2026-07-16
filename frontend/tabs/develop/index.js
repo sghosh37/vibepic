@@ -3,8 +3,8 @@ import { post } from "../../core/api.js";
 import { updateTrackFill } from "../../core/utils.js";
 import {
   isSelectingArea, isDraggingSelection, trackLassoMouseMove,
-  reprojectActiveSelectionBorder, setActiveLocalAdjust,
-} from "./lasso.js";
+  reprojectActiveMaskBorder, setActiveMask,
+} from "./masks/index.js";
 import { loadColorBands } from "./color-mixer.js";
 import { loadSkinRegions, resetSkinState } from "./skin.js";
 
@@ -19,7 +19,7 @@ import "./export-modal.js";
 import "./metadata-modal.js";
 
 export function enableDevelopControls() {
-  [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn, els.drawSelectionBtn].forEach(el => el.disabled = false);
+  [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn, els.lassoToolBtn].forEach(el => el.disabled = false);
   els.aiProposalModal.classList.remove("open");
   els.aiStatus.textContent = "";
   els.sliders.forEach(row => {
@@ -42,7 +42,7 @@ function applyZoomTransform() {
   els.previewImg.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomLevel})`;
   els.zoomLevelLabel.textContent = Math.round(zoomLevel * 100) + "%";
   els.zoomViewport.classList.toggle("zoomed-in", zoomLevel > 1);
-  reprojectActiveSelectionBorder(); // keep the active lasso border glued to the image through zoom/pan
+  reprojectActiveMaskBorder(); // keep the active mask border glued to the image through zoom/pan
 }
 
 function resetZoom() {
@@ -78,11 +78,12 @@ els.zoomViewport.addEventListener("wheel", (e) => {
   setZoom(zoomLevel + delta, e.clientX, e.clientY);
 }, { passive: false });
 
-// mousedown/mousemove/mouseup are shared with the lasso tool in lasso.js -
-// on every event they have to decide whether a lasso drag or a pan is in
-// progress, so they can't cleanly belong to just one module. The lasso
-// click-to-start/click-to-end handler itself lives entirely in lasso.js
-// (a separate "click" listener, not these) - see that file's header comment.
+// mousedown/mousemove/mouseup are shared with the Lasso mask tool in
+// masks/lasso.js - on every event they have to decide whether a lasso drag
+// or a pan is in progress, so they can't cleanly belong to just one module.
+// The lasso click-to-start/click-to-end handler itself lives entirely in
+// masks/lasso.js (a separate "click" listener, not these) - see that
+// file's header comment.
 let isPanning = false, panStartX = 0, panStartY = 0, panOriginX = 0, panOriginY = 0;
 
 els.zoomViewport.addEventListener("mousedown", (e) => {
@@ -194,11 +195,11 @@ document.querySelectorAll(".collapsible-header").forEach(header => {
     const wasOpen = group.classList.contains("open");
     document.querySelectorAll(".collapsible-group").forEach(g => g.classList.remove("open"));
     if (!wasOpen) group.classList.add("open");
-    // Leaving the Local Adjustments panel (by opening a different section, or
-    // collapsing this one) hides the active selection's outline - it's only
+    // Leaving the Masks panel (by opening a different section, or
+    // collapsing this one) hides the active mask's outline - it's only
     // useful while you're actually looking at that panel.
-    const localGroup = document.querySelector('.collapsible-group[data-group="local-adjustments"]');
-    if (!localGroup.classList.contains("open")) setActiveLocalAdjust(null);
+    const masksGroup = document.querySelector('.collapsible-group[data-group="masks"]');
+    if (!masksGroup.classList.contains("open")) setActiveMask(null);
   });
 });
 

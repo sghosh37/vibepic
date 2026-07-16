@@ -56,7 +56,7 @@
       <div id="empty-state"><div class="big">◐</div>Browse a photo to start editing</div>
       <div id="zoom-viewport">
         <img id="preview-img" style="display:none" />
-        <svg id="lasso-overlay"><polygon id="lasso-polygon" points=""></polygon></svg>
+        <svg id="mask-overlay"><polygon id="mask-polygon" points=""></polygon></svg>
       </div>
       <div id="zoom-controls" style="display:none">
         <button id="zoom-out-btn" title="Zoom out">−</button>
@@ -143,14 +143,16 @@
         </div>
       </div>
 
-      <div class="collapsible-group" data-group="local-adjustments">
-        <button class="collapsible-header" type="button"><span>Local Adjustments</span><span class="chevron">▾</span></button>
+      <div class="collapsible-group" data-group="masks">
+        <button class="collapsible-header" type="button"><span>Masks</span><span class="chevron">▾</span></button>
         <div class="collapsible-body">
           <div class="section">
-            <div class="section-label">Draw a Lasso Selection to Adjust</div>
-            <button id="draw-selection-btn" type="button" disabled>Draw New Selection</button>
-            <div id="lasso-hint" style="display:none"></div>
-            <div id="local-adjustments-body"><div class="color-bands-empty">No local adjustments yet</div></div>
+            <div class="section-label">Draw a Mask to Adjust</div>
+            <div id="mask-tool-row">
+              <button id="lasso-tool-btn" class="mask-tool-btn" type="button" disabled>Lasso</button>
+            </div>
+            <div id="mask-hint" style="display:none"></div>
+            <div id="masks-body"><div class="color-bands-empty">No masks yet</div></div>
           </div>
         </div>
       </div>

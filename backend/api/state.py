@@ -69,7 +69,7 @@ OP_DISPLAY_NAMES = {
     "focus_sharpen": "Focus Sharpen",
     "transform": "Transform",
     "crop": "Crop",
-    "local_adjust": "Local Adjustment",
+    "local_adjust": "Mask: Lasso",
     "skin_tone_adjust": "Skin & Lips",
     "hue_target_adjust": "Color Mixer",
     "recolor_masked": "Recolor",
@@ -427,26 +427,23 @@ class Session:
         self._persist_stack()
         return self.state_response()
 
-    def get_local_color_bands(self, op_id: str) -> dict:
-        """Colors present within a single lasso selection (not the whole
-        photo) - the analysis crop is masked to the selection's actual
-        footprint first, not just its bounding box, so a concave/diagonal
-        selection never surfaces a color that isn't really inside it."""
+    def get_mask_color_bands(self, op_id: str) -> dict:
+        """Colors present within a single mask's footprint (not the whole
+        photo) - the analysis crop is masked to the mask's actual footprint
+        first, not just its bounding box, so a concave/off-center mask never
+        surfaces a color that isn't really inside it. Works for any mask
+        shape (Lasso, and later Radial/Gradient/Brush) via MASK_BUILDERS,
+        rather than hardcoding the polygon-specific mask builder."""
         self._require_loaded()
         from backend.engine import color_analysis
-        from backend.engine.ops import _feathered_polygon_mask, _mask_bbox_px
-        op = next((o for o in self.stack.ops if o.id == op_id and o.type == "local_adjust"), None)
+        from backend.engine.ops import MASK_BUILDERS, _mask_bbox_px
+        op = next((o for o in self.stack.ops if o.id == op_id and o.type in MASK_BUILDERS), None)
         if op is None:
-            raise ValueError(f"No local_adjust op with id {op_id}")
-
-        points = op.params.get("points") or []
-        feather = op.params.get("feather", 15.0)
-        empty = {"bands": [], "band_width_deg": color_analysis.BAND_WIDTH_DEG}
-        if len(points) < 3:
-            return empty
+            raise ValueError(f"No mask op with id {op_id}")
 
         h, w = self._decoded_full.shape[:2]
-        mask = _feathered_polygon_mask(h, w, points, feather)
+        mask = MASK_BUILDERS[op.type](op.params, h, w)
+        empty = {"bands": [], "band_width_deg": color_analysis.BAND_WIDTH_DEG}
         if float(mask.max(initial=0.0)) <= 0.0:
             return empty
 
