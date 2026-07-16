@@ -78,6 +78,12 @@
     fill: rgba(255, 200, 60, 0.18); stroke: var(--accent); stroke-width: 1.5;
     stroke-dasharray: 4 3; stroke-linejoin: round;
   }
+  #mask-line {
+    stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3;
+  }
+  #mask-line-start, #mask-line-end {
+    fill: var(--accent); stroke: var(--bg-panel); stroke-width: 1.5;
+  }
   #preview-img {
     max-width: 100%; max-height: 100%; box-shadow: 0 8px 40px rgba(0,0,0,0.15); border-radius: 2px;
     transform-origin: center center; user-select: none; -webkit-user-drag: none;

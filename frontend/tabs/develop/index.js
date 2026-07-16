@@ -2,8 +2,8 @@ import { state, els, applyState, applyLightweightUpdate, registerPanelRefresh } 
 import { post } from "../../core/api.js";
 import { updateTrackFill } from "../../core/utils.js";
 import {
-  isSelectingArea, isDraggingSelection, trackLassoMouseMove,
-  reprojectActiveMaskBorder, setActiveMask,
+  isDraggingSelection, trackLassoMouseMove, reprojectActiveMaskBorder, setActiveMask,
+  activeMaskTool, isDraggingMaskShape, startMaskShapeDrag, trackMaskShapeMouseMove, finishMaskShapeDrag,
 } from "./masks/index.js";
 import { loadColorBands } from "./color-mixer.js";
 import { loadSkinRegions, resetSkinState } from "./skin.js";
@@ -19,7 +19,7 @@ import "./export-modal.js";
 import "./metadata-modal.js";
 
 export function enableDevelopControls() {
-  [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn, els.lassoToolBtn].forEach(el => el.disabled = false);
+  [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn, els.lassoToolBtn, els.gradientToolBtn].forEach(el => el.disabled = false);
   els.aiProposalModal.classList.remove("open");
   els.aiStatus.textContent = "";
   els.sliders.forEach(row => {
@@ -78,16 +78,24 @@ els.zoomViewport.addEventListener("wheel", (e) => {
   setZoom(zoomLevel + delta, e.clientX, e.clientY);
 }, { passive: false });
 
-// mousedown/mousemove/mouseup are shared with the Lasso mask tool in
-// masks/lasso.js - on every event they have to decide whether a lasso drag
-// or a pan is in progress, so they can't cleanly belong to just one module.
-// The lasso click-to-start/click-to-end handler itself lives entirely in
-// masks/lasso.js (a separate "click" listener, not these) - see that
-// file's header comment.
+// mousedown/mousemove/mouseup are shared between the pan-drag and every
+// mask shape's drawing gesture - on every event they have to decide which
+// one (if any) is in progress, so they can't cleanly belong to just one
+// module. There are two distinct gesture families here, not one: Lasso is
+// click-to-start/click-to-end (isDraggingSelection/trackLassoMouseMove,
+// from masks/lasso.js - its own click listener owns starting/ending a
+// trace, not these handlers), while Radial/Gradient/Brush are genuine
+// press-drag-release (isDraggingMaskShape/startMaskShapeDrag/
+// trackMaskShapeMouseMove/finishMaskShapeDrag, dispatched centrally by
+// masks/tools.js to whichever shape's toolbar button is active). Collapsing
+// these into one flag would be wrong, not just inelegant - releasing the
+// mouse mid-Lasso-trace is a harmless no-op today, but for a drag-based
+// shape mouseup is the significant commit/end-stroke event.
 let isPanning = false, panStartX = 0, panStartY = 0, panOriginX = 0, panOriginY = 0;
 
 els.zoomViewport.addEventListener("mousedown", (e) => {
-  if (isSelectingArea) return; // selection is click-driven now, not drag-driven
+  if (activeMaskTool === "lasso") return; // lasso owns start/end via its own click listener
+  if (activeMaskTool) { startMaskShapeDrag(e.clientX, e.clientY); return; }
   if (zoomLevel <= 1) return;
   isPanning = true;
   els.zoomViewport.classList.add("panning");
@@ -99,12 +107,20 @@ window.addEventListener("mousemove", (e) => {
     trackLassoMouseMove(e.clientX, e.clientY);
     return;
   }
+  if (isDraggingMaskShape) {
+    trackMaskShapeMouseMove(e.clientX, e.clientY);
+    return;
+  }
   if (!isPanning) return;
   panX = panOriginX + (e.clientX - panStartX);
   panY = panOriginY + (e.clientY - panStartY);
   applyZoomTransform();
 });
-window.addEventListener("mouseup", () => {
+window.addEventListener("mouseup", (e) => {
+  if (isDraggingMaskShape) {
+    finishMaskShapeDrag(e.clientX, e.clientY);
+    return;
+  }
   isPanning = false;
   els.zoomViewport.classList.remove("panning");
 });

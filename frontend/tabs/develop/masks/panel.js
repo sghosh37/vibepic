@@ -16,6 +16,7 @@ import { setActiveMask, reprojectActiveMaskBorder } from "./overlay.js";
 // render code in this file.
 export const SHAPE_CONFIG = {
   local_adjust: { itemLabel: "Selection" },
+  linear_gradient_adjust: { itemLabel: "Gradient" },
 };
 
 const MASK_PARAM_DEFS = [

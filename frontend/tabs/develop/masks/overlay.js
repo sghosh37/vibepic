@@ -1,8 +1,9 @@
-// Shared SVG mask-overlay management: the #mask-overlay/#mask-polygon
-// elements show either (a) a live in-progress preview while a shape is
-// being drawn, or (b) a committed mask's persistent border - never both at
-// once, since you can't be mid-draw and looking at a different mask's
-// border simultaneously. Each shape module (lasso.js now; radial/gradient/
+// Shared SVG mask-overlay management: the #mask-overlay's child elements
+// (polygon, line+circles, and later an ellipse and per-stroke polylines)
+// show either (a) a live in-progress preview while a shape is being drawn,
+// or (b) a committed mask's persistent border - never both at once, since
+// you can't be mid-draw and looking at a different mask's border
+// simultaneously. Each shape module (lasso.js, gradient.js now; radial/
 // brush.js in later phases) calls the raw show* primitives below directly
 // while IT ITSELF is mid-gesture (only the active shape ever does this),
 // and registers a border-renderer via registerMaskBorderRenderer so
@@ -12,16 +13,49 @@
 // cross-module import cycle (shape modules import FROM this file, never
 // the other way around).
 import { state, els } from "../state.js";
+import { isDraggingMaskShape } from "./tools.js";
+
+// Only one shape element is ever meant to be visible at a time (a mask is
+// exactly one shape) - every show* primitive below clears the others
+// first, so switching from e.g. a Lasso border to a Gradient line never
+// leaves stale points/coordinates behind on a hidden-but-still-populated
+// sibling element.
+function clearAllShapes() {
+  els.maskPolygon.setAttribute("points", "");
+  els.maskLine.style.display = "none";
+  els.maskLineStart.style.display = "none";
+  els.maskLineEnd.style.display = "none";
+}
 
 export function hideMaskOverlay() {
   els.maskOverlay.style.display = "none";
-  els.maskPolygon.setAttribute("points", "");
+  clearAllShapes();
 }
 
 export function showLassoPolygon(screenPoints) {
+  clearAllShapes();
   const rect = els.zoomViewport.getBoundingClientRect();
   const pointsStr = screenPoints.map(([x, y]) => `${x - rect.left},${y - rect.top}`).join(" ");
   els.maskPolygon.setAttribute("points", pointsStr);
+  els.maskOverlay.style.display = "block";
+}
+
+export function showGradientLine(screenP1, screenP2) {
+  clearAllShapes();
+  const rect = els.zoomViewport.getBoundingClientRect();
+  const [x1, y1] = [screenP1[0] - rect.left, screenP1[1] - rect.top];
+  const [x2, y2] = [screenP2[0] - rect.left, screenP2[1] - rect.top];
+  els.maskLine.setAttribute("x1", x1);
+  els.maskLine.setAttribute("y1", y1);
+  els.maskLine.setAttribute("x2", x2);
+  els.maskLine.setAttribute("y2", y2);
+  els.maskLine.style.display = "block";
+  els.maskLineStart.setAttribute("cx", x1);
+  els.maskLineStart.setAttribute("cy", y1);
+  els.maskLineStart.style.display = "block";
+  els.maskLineEnd.setAttribute("cx", x2);
+  els.maskLineEnd.setAttribute("cy", y2);
+  els.maskLineEnd.style.display = "block";
   els.maskOverlay.style.display = "block";
 }
 
@@ -45,7 +79,8 @@ export function setActiveMask(opId) {
 }
 
 export function reprojectActiveMaskBorder() {
-  if (drawInProgressChecks.some(fn => fn())) return; // an in-progress draw owns the overlay right now
+  if (drawInProgressChecks.some(fn => fn())) return; // Lasso mid-trace owns the overlay right now
+  if (isDraggingMaskShape) return; // a drag-based shape mid-drag owns the overlay right now
   if (!activeMaskOpId) { hideMaskOverlay(); return; }
   const op = state.ops.find(o => o.id === activeMaskOpId && o.type in borderRenderers);
   if (!op) { activeMaskOpId = null; hideMaskOverlay(); return; }

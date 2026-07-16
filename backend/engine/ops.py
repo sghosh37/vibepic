@@ -405,6 +405,58 @@ def _local_adjust_mask_builder(params: dict, h: int, w: int) -> np.ndarray:
     return _feathered_polygon_mask(h, w, params.get("points") or [], params.get("feather", 15.0))
 
 
+def _linear_gradient_mask(h: int, w: int, point1_pct: list, point2_pct: list) -> np.ndarray | None:
+    """Analytic linear-gradient mask: fades from 0 at point1 to 1 at
+    point2, clipped beyond either endpoint (pixels "before" point1 stay 0,
+    pixels "past" point2 stay 1). point1_pct/point2_pct: [x_pct, y_pct]
+    pairs, percentages of image width/height, same convention as crop()/the
+    polygon mask. Unlike the filled-shape-then-blurred masks elsewhere in
+    this file, this is a true per-pixel analytic gradient - drag length IS
+    the fade distance and drag direction fully encodes which side is
+    adjusted, so there's no separate feather or invert parameter for this
+    shape. Returns None for a degenerate (near-zero-length) drag, since the
+    projection formula divides by the drag's squared length - callers MUST
+    check for None before using the result, not just treat it as an
+    all-zero mask (dividing by ~0 would produce NaN/Inf, not zero)."""
+    p1 = np.array([point1_pct[0] / 100.0 * w, point1_pct[1] / 100.0 * h], dtype=np.float64)
+    p2 = np.array([point2_pct[0] / 100.0 * w, point2_pct[1] / 100.0 * h], dtype=np.float64)
+    d = p2 - p1
+    len_sq = float(d[0] * d[0] + d[1] * d[1])
+    if len_sq < 1.0:  # near-zero-length drag (a stray click/tap) - undefined direction, reject
+        return None
+
+    ys = np.arange(h, dtype=np.float64)[:, None]
+    xs = np.arange(w, dtype=np.float64)[None, :]
+    t = ((xs - p1[0]) * d[0] + (ys - p1[1]) * d[1]) / len_sq
+    return np.clip(t, 0.0, 1.0).astype(np.float32)
+
+
+def linear_gradient_adjust(img: np.ndarray, point1: list | None = None, point2: list | None = None,
+                            **tone_kwargs) -> np.ndarray:
+    """The Linear Gradient mask shape: fades an adjustment across the photo
+    along a user-dragged line, from none at point1 to full strength at
+    point2. Builds its own mask, then hands off to
+    _apply_masked_adjustments for the shared math every mask shape reuses.
+    point1/point2: [x_pct, y_pct] pairs, percentages of image width/height.
+    See _apply_masked_adjustments for the remaining accepted kwargs
+    (exposure_stops, contrast_amount, ..., color_bands)."""
+    if not point1 or not point2:
+        return img
+    h, w = img.shape[:2]
+    mask = _linear_gradient_mask(h, w, point1, point2)
+    if mask is None:
+        return img
+    return _apply_masked_adjustments(img, mask, **tone_kwargs)
+
+
+def _linear_gradient_mask_builder(params: dict, h: int, w: int) -> np.ndarray:
+    point1, point2 = params.get("point1"), params.get("point2")
+    if not point1 or not point2:
+        return np.zeros((h, w), dtype=np.float32)
+    mask = _linear_gradient_mask(h, w, point1, point2)
+    return mask if mask is not None else np.zeros((h, w), dtype=np.float32)
+
+
 # Maps mask op type -> (params, h, w) -> mask, for callers that need JUST the
 # mask, not a full render (e.g. state.py's per-mask Color Mixer color-band
 # detection, which needs to know a mask's footprint without re-deriving the
@@ -413,6 +465,7 @@ def _local_adjust_mask_builder(params: dict, h: int, w: int) -> np.ndarray:
 # external callers don't have to duplicate that per-shape logic themselves.
 MASK_BUILDERS = {
     "local_adjust": _local_adjust_mask_builder,
+    "linear_gradient_adjust": _linear_gradient_mask_builder,
 }
 
 
@@ -431,4 +484,5 @@ OP_REGISTRY = {
     "transform": transform,
     "crop": crop,
     "local_adjust": local_adjust,
+    "linear_gradient_adjust": linear_gradient_adjust,
 }

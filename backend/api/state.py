@@ -70,6 +70,7 @@ OP_DISPLAY_NAMES = {
     "transform": "Transform",
     "crop": "Crop",
     "local_adjust": "Mask: Lasso",
+    "linear_gradient_adjust": "Mask: Gradient",
     "skin_tone_adjust": "Skin & Lips",
     "hue_target_adjust": "Color Mixer",
     "recolor_masked": "Recolor",
@@ -82,13 +83,18 @@ FIELD_LABELS = {
         "aspect": "Aspect", "scale": "Scale", "x_offset": "X Offset", "y_offset": "Y Offset",
     },
     "crop": {"left": "Crop Left", "right": "Crop Right", "top": "Crop Top", "bottom": "Crop Bottom"},
-    "local_adjust": {
-        "exposure_stops": "Exposure", "contrast_amount": "Contrast", "shadow_lift": "Shadows",
-        "highlight_recovery": "Highlights", "temp_shift": "Temp", "tint_shift": "Tint",
-        "saturation_amount": "Saturation", "sharpen_amount": "Sharpen", "brightness": "Recover Shadows",
-        "color_bands": "Color Mixer",
-    },
 }
+# Every mask shape (Lasso, Linear Gradient, and later Radial/Brush) exposes
+# the exact same tone/color controls, so they all share one FIELD_LABELS
+# entry rather than repeating this dict per shape.
+_MASK_TONE_FIELD_LABELS = {
+    "exposure_stops": "Exposure", "contrast_amount": "Contrast", "shadow_lift": "Shadows",
+    "highlight_recovery": "Highlights", "temp_shift": "Temp", "tint_shift": "Tint",
+    "saturation_amount": "Saturation", "sharpen_amount": "Sharpen", "brightness": "Recover Shadows",
+    "color_bands": "Color Mixer",
+}
+FIELD_LABELS["local_adjust"] = _MASK_TONE_FIELD_LABELS
+FIELD_LABELS["linear_gradient_adjust"] = _MASK_TONE_FIELD_LABELS
 MAX_HISTORY_ENTRIES = 200
 
 

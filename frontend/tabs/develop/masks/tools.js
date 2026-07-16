@@ -1,0 +1,69 @@
+// Shared mask-tool arbitration: which shape's toolbar button is currently
+// armed (at most one at a time), and the drag-gesture dispatch for
+// press-drag-release shapes (Linear Gradient now; Radial/Brush in later
+// phases - Lasso is click-click, handled entirely within lasso.js itself
+// since its gesture family differs: releasing the mouse mid-trace is a
+// harmless no-op for Lasso, but for a drag-based shape mouseup is the
+// significant commit/end-stroke event, so the two families can't share one
+// "mid-gesture" flag - see develop/index.js's mousedown/mousemove/mouseup
+// handlers for where that distinction actually matters).
+//
+// Lives in its own file (not masks/index.js) so shape modules can import
+// from it - masks/index.js is the one file allowed to import FROM shape
+// modules (to trigger their registration side effects), so shape modules
+// must never import back from it, or that becomes a real cycle.
+const toolHandlers = {}; // tool name -> { cancel: () => void }
+const dragTools = {};    // tool name -> { onDragStart, onDragMove, onDragEnd }
+
+export let activeMaskTool = null; // null | "lasso" | "gradient" | (later: "radial" | "brush")
+export let isDraggingMaskShape = false; // true mid-drag for a press-drag-release shape (not Lasso)
+
+// Lasso and every drag-based shape each register themselves here so
+// activateMaskTool can cleanly cancel whichever OTHER tool was active,
+// without this file needing to import from any of them.
+export function registerMaskTool(name, { cancel }) {
+  toolHandlers[name] = { cancel };
+}
+
+export function registerDragTool(name, handlers) {
+  dragTools[name] = handlers;
+  registerMaskTool(name, {
+    cancel: () => {
+      isDraggingMaskShape = false;
+      handlers.onCancel();
+    },
+  });
+}
+
+// Call from a tool's own button-click handler right before activating
+// itself - cancels whichever other tool was active, so exactly one is ever
+// armed at a time.
+export function activateMaskTool(name) {
+  if (activeMaskTool && activeMaskTool !== name) toolHandlers[activeMaskTool].cancel();
+  activeMaskTool = name;
+}
+
+export function deactivateMaskTool(name) {
+  if (activeMaskTool === name) activeMaskTool = null;
+}
+
+// develop/index.js's shared mousedown/mousemove/mouseup handlers call
+// these for any drag-based shape - they stay agnostic about which shape is
+// actually active, or what a given shape's "drag ended" means (a full
+// op-commit for Gradient, vs. "end one stroke, stay armed" for a future
+// multi-stroke Brush) - that distinction lives entirely inside each
+// shape's own onDragEnd.
+export function startMaskShapeDrag(clientX, clientY) {
+  if (!activeMaskTool || !dragTools[activeMaskTool]) return;
+  isDraggingMaskShape = true;
+  dragTools[activeMaskTool].onDragStart(clientX, clientY);
+}
+
+export function trackMaskShapeMouseMove(clientX, clientY) {
+  if (activeMaskTool && dragTools[activeMaskTool]) dragTools[activeMaskTool].onDragMove(clientX, clientY);
+}
+
+export function finishMaskShapeDrag(clientX, clientY) {
+  if (activeMaskTool && dragTools[activeMaskTool]) dragTools[activeMaskTool].onDragEnd(clientX, clientY);
+  isDraggingMaskShape = false;
+}

@@ -1,21 +1,20 @@
 // Lasso: freehand selection mode (like Photoshop's lasso tool). Click-to-
 // start / click-to-end - no need to hold the mouse button down while
-// tracing, you just move the mouse freely between the two clicks. Coexists
-// with the pan-drag (and, in later phases, the other mask shapes' drag
-// gestures) in develop/index.js on the same #zoom-viewport - while
-// selecting, mousedown never starts a pan, and clicks drive the lasso
-// instead (develop/index.js reads isSelectingArea/isDraggingSelection as
-// live bindings via masks/index.js and calls trackLassoMouseMove() during a
-// drag - see there for why the mousedown/mousemove/mouseup handlers
-// themselves live in develop/index.js rather than here: mousemove in
-// particular has to decide on every event what kind of drag is in
-// progress, so it can't cleanly belong to just one module). The live
-// preview polygon is tracked in screen pixels relative to #zoom-viewport;
-// the final shape is converted to image-fraction percentages once, on the
-// closing click, via previewImg's getBoundingClientRect() - which already
-// reflects the current CSS translate()/scale() transform, so a lasso drawn
-// while zoomed in still maps to the correct percentage of the original
-// image content.
+// tracing, you just move the mouse freely between the two clicks. This is
+// a genuinely different gesture family from the other mask shapes (which
+// are press-drag-release, arbitrated centrally in masks/tools.js) - Lasso
+// arbitrates its own on/off state directly via activateMaskTool/
+// deactivateMaskTool instead, since releasing the mouse mid-trace is a
+// harmless no-op for Lasso (unlike a drag-based shape, where mouseup is
+// the significant commit event). Coexists with the pan-drag and the other
+// mask shapes' drag gestures in develop/index.js on the same
+// #zoom-viewport - see there for how mousedown/mousemove/mouseup arbitrate
+// between all of them. The live preview polygon is tracked in screen
+// pixels relative to #zoom-viewport; the final shape is converted to
+// image-fraction percentages once, on the closing click, via previewImg's
+// getBoundingClientRect() - which already reflects the current CSS
+// translate()/scale() transform, so a lasso drawn while zoomed in still
+// maps to the correct percentage of the original image content.
 //
 // Once a mask exists, its outline stays visible on the canvas (not just
 // during the drag) so you can see exactly what a control affects while
@@ -28,14 +27,13 @@ import {
   showLassoPolygon, hideMaskOverlay, registerMaskBorderRenderer,
   registerDrawInProgressCheck, reprojectActiveMaskBorder, setActiveMask,
 } from "./overlay.js";
+import { registerMaskTool, activateMaskTool, deactivateMaskTool, activeMaskTool } from "./tools.js";
 
-export let isSelectingArea = false;
-export let isDraggingSelection = false;
+export let isDraggingSelection = false; // mid-trace right now (between the first and second click)
 let lassoPoints = [];
 const LASSO_MIN_POINT_DIST = 4; // px, screen space - throttles recorded points
 
 function setSelectionModeActive(active) {
-  isSelectingArea = active;
   els.lassoToolBtn.classList.toggle("active", active);
   els.zoomViewport.classList.toggle("selecting", active);
   els.maskHint.style.display = active ? "block" : "none";
@@ -47,6 +45,12 @@ function clearInProgressLasso() {
   lassoPoints = [];
 }
 
+function cancelLassoDraw() {
+  clearInProgressLasso();
+  setSelectionModeActive(false);
+  deactivateMaskTool("lasso");
+}
+
 async function finishLassoSelection(endClientX, endClientY) {
   const last = lassoPoints[lassoPoints.length - 1];
   if (!last || last[0] !== endClientX || last[1] !== endClientY) lassoPoints.push([endClientX, endClientY]);
@@ -54,7 +58,7 @@ async function finishLassoSelection(endClientX, endClientY) {
   clearInProgressLasso();
 
   const rect = els.previewImg.getBoundingClientRect();
-  if (rect.width === 0 || rect.height === 0) { setSelectionModeActive(false); hideMaskOverlay(); return; }
+  if (rect.width === 0 || rect.height === 0) { cancelLassoDraw(); hideMaskOverlay(); return; }
   const toPct = (clientVal, origin, size) => Math.min(100, Math.max(0, (clientVal - origin) / size * 100));
   const points = rawPoints.map(([x, y]) => [toPct(x, rect.left, rect.width), toPct(y, rect.top, rect.height)]);
 
@@ -71,6 +75,7 @@ async function finishLassoSelection(endClientX, endClientY) {
   }
 
   setSelectionModeActive(false);
+  deactivateMaskTool("lasso");
   try {
     await commitMaskOp("local_adjust", {
       points, feather: 15,
@@ -84,8 +89,7 @@ async function finishLassoSelection(endClientX, endClientY) {
 }
 
 // Called from develop/index.js's shared window "mousemove" handler while
-// isDraggingSelection is true - see the module comment above for why that
-// handler lives there instead of here.
+// isDraggingSelection is true.
 export function trackLassoMouseMove(clientX, clientY) {
   const last = lassoPoints[lassoPoints.length - 1];
   if (Math.hypot(clientX - last[0], clientY - last[1]) > LASSO_MIN_POINT_DIST) {
@@ -102,33 +106,33 @@ registerMaskBorderRenderer("local_adjust", (op, imgRect) => {
   showLassoPolygon(screenPoints);
 });
 registerDrawInProgressCheck(() => isDraggingSelection);
+registerMaskTool("lasso", { cancel: cancelLassoDraw });
 
 els.lassoToolBtn.addEventListener("click", () => {
   if (!state.loaded) return;
-  if (isSelectingArea) {
-    clearInProgressLasso();
-    setSelectionModeActive(false);
+  if (activeMaskTool === "lasso") {
+    cancelLassoDraw();
     reprojectActiveMaskBorder(); // restore whichever mask's border was showing before
   } else {
     hideMaskOverlay(); // clear any previously-shown border before drawing a new one
+    activateMaskTool("lasso");
     setSelectionModeActive(true);
   }
 });
 
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && isSelectingArea) {
-    clearInProgressLasso();
-    setSelectionModeActive(false);
+  if (e.key === "Escape" && activeMaskTool === "lasso") {
+    cancelLassoDraw();
     reprojectActiveMaskBorder();
   }
 });
 window.addEventListener("blur", () => {
   if (isDraggingSelection) clearInProgressLasso();
-  if (isSelectingArea) { setSelectionModeActive(false); reprojectActiveMaskBorder(); }
+  if (activeMaskTool === "lasso") { cancelLassoDraw(); reprojectActiveMaskBorder(); }
 });
 
 els.zoomViewport.addEventListener("click", (e) => {
-  if (!isSelectingArea || !state.loaded) {
+  if (activeMaskTool !== "lasso" || !state.loaded) {
     // Not drawing - clicking the photo just deselects the active mask's
     // outline (the edit itself is untouched, only the visual boundary goes
     // away), same "click away to deselect" convention most editors use.
