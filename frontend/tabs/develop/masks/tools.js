@@ -1,7 +1,7 @@
 // Shared mask-tool arbitration: which shape's toolbar button is currently
 // armed (at most one at a time), and the drag-gesture dispatch for
-// press-drag-release shapes (Linear Gradient now; Radial/Brush in later
-// phases - Lasso is click-click, handled entirely within lasso.js itself
+// press-drag-release shapes (Linear Gradient, Radial now; Brush in a later
+// phase - Lasso is click-click, handled entirely within lasso.js itself
 // since its gesture family differs: releasing the mouse mid-trace is a
 // harmless no-op for Lasso, but for a drag-based shape mouseup is the
 // significant commit/end-stroke event, so the two families can't share one
@@ -15,7 +15,7 @@
 const toolHandlers = {}; // tool name -> { cancel: () => void }
 const dragTools = {};    // tool name -> { onDragStart, onDragMove, onDragEnd }
 
-export let activeMaskTool = null; // null | "lasso" | "gradient" | (later: "radial" | "brush")
+export let activeMaskTool = null; // null | "lasso" | "gradient" | "radial" | (later: "brush")
 export let isDraggingMaskShape = false; // true mid-drag for a press-drag-release shape (not Lasso)
 
 // Lasso and every drag-based shape each register themselves here so

@@ -19,7 +19,7 @@ import "./export-modal.js";
 import "./metadata-modal.js";
 
 export function enableDevelopControls() {
-  [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn, els.lassoToolBtn, els.gradientToolBtn].forEach(el => el.disabled = false);
+  [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn, els.lassoToolBtn, els.gradientToolBtn, els.radialToolBtn].forEach(el => el.disabled = false);
   els.aiProposalModal.classList.remove("open");
   els.aiStatus.textContent = "";
   els.sliders.forEach(row => {

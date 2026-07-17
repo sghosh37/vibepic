@@ -1,10 +1,10 @@
 // Shared SVG mask-overlay management: the #mask-overlay's child elements
-// (polygon, line+circles, and later an ellipse and per-stroke polylines)
-// show either (a) a live in-progress preview while a shape is being drawn,
-// or (b) a committed mask's persistent border - never both at once, since
-// you can't be mid-draw and looking at a different mask's border
-// simultaneously. Each shape module (lasso.js, gradient.js now; radial/
-// brush.js in later phases) calls the raw show* primitives below directly
+// (polygon, line+circles, ellipse, and later per-stroke polylines) show
+// either (a) a live in-progress preview while a shape is being drawn, or
+// (b) a committed mask's persistent border - never both at once, since you
+// can't be mid-draw and looking at a different mask's border
+// simultaneously. Each shape module (lasso.js, gradient.js, radial.js now;
+// brush.js in a later phase) calls the raw show* primitives below directly
 // while IT ITSELF is mid-gesture (only the active shape ever does this),
 // and registers a border-renderer via registerMaskBorderRenderer so
 // reprojectActiveMaskBorder() can redraw whichever op is active without
@@ -25,6 +25,7 @@ function clearAllShapes() {
   els.maskLine.style.display = "none";
   els.maskLineStart.style.display = "none";
   els.maskLineEnd.style.display = "none";
+  els.maskEllipse.style.display = "none";
 }
 
 export function hideMaskOverlay() {
@@ -56,6 +57,17 @@ export function showGradientLine(screenP1, screenP2) {
   els.maskLineEnd.setAttribute("cx", x2);
   els.maskLineEnd.setAttribute("cy", y2);
   els.maskLineEnd.style.display = "block";
+  els.maskOverlay.style.display = "block";
+}
+
+export function showRadialEllipse(screenCenter, radiusXPx, radiusYPx) {
+  clearAllShapes();
+  const rect = els.zoomViewport.getBoundingClientRect();
+  els.maskEllipse.setAttribute("cx", screenCenter[0] - rect.left);
+  els.maskEllipse.setAttribute("cy", screenCenter[1] - rect.top);
+  els.maskEllipse.setAttribute("rx", Math.max(0, radiusXPx));
+  els.maskEllipse.setAttribute("ry", Math.max(0, radiusYPx));
+  els.maskEllipse.style.display = "block";
   els.maskOverlay.style.display = "block";
 }
 

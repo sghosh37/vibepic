@@ -23,6 +23,10 @@
   .mask-item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
   .mask-item-head .name { font-size: 11px; font-weight: 600; color: var(--text-primary); }
   .mask-item-head .del { color: var(--danger); cursor: pointer; font-family: var(--font-mono); background: none; border: none; padding: 2px 6px; font-size: 10.5px; }
+  .mask-invert-toggle {
+    display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary);
+    cursor: pointer; margin-bottom: 8px; user-select: none;
+  }
   .val-input {
     font-family: var(--font-mono); font-size: 11px; color: var(--accent); text-align: right;
     width: 38px; flex-shrink: 0; background: transparent; border: 1px solid transparent; border-radius: 3px;

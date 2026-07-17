@@ -71,6 +71,7 @@ OP_DISPLAY_NAMES = {
     "crop": "Crop",
     "local_adjust": "Mask: Lasso",
     "linear_gradient_adjust": "Mask: Gradient",
+    "radial_adjust": "Mask: Radial",
     "skin_tone_adjust": "Skin & Lips",
     "hue_target_adjust": "Color Mixer",
     "recolor_masked": "Recolor",
@@ -95,6 +96,9 @@ _MASK_TONE_FIELD_LABELS = {
 }
 FIELD_LABELS["local_adjust"] = _MASK_TONE_FIELD_LABELS
 FIELD_LABELS["linear_gradient_adjust"] = _MASK_TONE_FIELD_LABELS
+# Radial's Invert toggle isn't a tone field, so it's merged in separately
+# rather than added to the shared dict every other shape also uses.
+FIELD_LABELS["radial_adjust"] = {**_MASK_TONE_FIELD_LABELS, "invert": "Invert"}
 MAX_HISTORY_ENTRIES = 200
 
 

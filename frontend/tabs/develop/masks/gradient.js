@@ -8,7 +8,7 @@
 // painting, unlike Lasso's click-to-start/click-to-end - the expected,
 // intuitive convention for a drag gesture. Registers itself as a drag tool
 // with masks/tools.js, which owns the actual mousedown/mousemove/mouseup
-// dispatch (shared with Lasso and, in later phases, Radial/Brush) - see
+// dispatch (shared with Lasso and Radial, and in a later phase Brush) - see
 // develop/index.js for where that arbitration happens.
 import { state, els } from "../state.js";
 import { commitMaskOp } from "./commit.js";

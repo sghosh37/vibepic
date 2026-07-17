@@ -1,5 +1,5 @@
-// Entry point for the Masks family (Lasso, Linear Gradient now; Radial/
-// Brush in later phases). Importing this file is what runs each shape
+// Entry point for the Masks family (Lasso, Linear Gradient, Radial now;
+// Brush in a later phase). Importing this file is what runs each shape
 // module's own top-level registration calls (registerMaskBorderRenderer,
 // registerMaskTool/registerDragTool, addEventListener) - none of that
 // would run without these imports, plus panel.js's registerPanelRefresh().
@@ -10,6 +10,7 @@
 import "./panel.js";
 import "./lasso.js";
 import "./gradient.js";
+import "./radial.js";
 
 export { reprojectActiveMaskBorder, setActiveMask } from "./overlay.js";
 export { isDraggingSelection, trackLassoMouseMove } from "./lasso.js";

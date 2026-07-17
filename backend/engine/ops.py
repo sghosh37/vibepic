@@ -457,6 +457,72 @@ def _linear_gradient_mask_builder(params: dict, h: int, w: int) -> np.ndarray:
     return mask if mask is not None else np.zeros((h, w), dtype=np.float32)
 
 
+def _feathered_radial_mask(h: int, w: int, center_x_pct: float, center_y_pct: float,
+                            radius_x_pct: float, radius_y_pct: float, feather_pct: float,
+                            invert: bool) -> np.ndarray:
+    """Soft elliptical mask, axis-aligned (no rotation). center/radius are
+    percentages of image width/height, same convention as the polygon and
+    gradient masks. Filled hard then Gaussian-blurred with the SAME
+    bbox-relative formula _feathered_polygon_mask uses (sigma scales with
+    the ellipse's own diameter, `min(radius_x_px, radius_y_px) * 2`) so the
+    feather knob feels consistent with the one users already learned from
+    Lasso. `invert` (adjust OUTSIDE the ellipse instead of inside - a
+    vignette use case that can't be achieved by just drawing differently,
+    unlike Linear Gradient's direction-encodes-everything design) is
+    applied AFTER blurring, so the feathered edge is symmetric either way.
+    Degenerate (near-zero-radius) input must be rejected by the CALLER
+    before this function ever runs - see radial_adjust - since inverting a
+    degenerate all-zero mask here would produce an all-ONE mask instead of
+    a harmless no-op."""
+    mask = np.zeros((h, w), dtype=np.float32)
+    cx, cy = int(round(center_x_pct / 100.0 * w)), int(round(center_y_pct / 100.0 * h))
+    rx, ry = max(1, int(round(radius_x_pct / 100.0 * w))), max(1, int(round(radius_y_pct / 100.0 * h)))
+    cv2.ellipse(mask, (cx, cy), (rx, ry), 0, 0, 360, 1.0, -1)
+
+    sigma = max(1.0, (feather_pct / 100.0) * min(rx, ry) * 2)
+    mask = np.clip(cv2.GaussianBlur(mask, (0, 0), sigmaX=sigma), 0.0, 1.0)
+    if invert:
+        mask = 1.0 - mask
+    return mask
+
+
+def radial_adjust(img: np.ndarray, center_x: float = 50.0, center_y: float = 50.0,
+                   radius_x: float = 10.0, radius_y: float = 10.0, feather: float = 15.0,
+                   invert: bool = False, **tone_kwargs) -> np.ndarray:
+    """The Radial/Elliptical mask shape: a user-drawn axis-aligned oval,
+    optionally inverted to adjust everything OUTSIDE it instead (a
+    vignette). Builds its own mask, then hands off to
+    _apply_masked_adjustments for the shared math every mask shape reuses.
+    center_x/center_y/radius_x/radius_y: percentages of image width/height.
+    See _apply_masked_adjustments for the remaining accepted kwargs
+    (exposure_stops, contrast_amount, ..., color_bands).
+    Degenerate (near-zero-radius) drags are rejected here, on the RAW pixel
+    radius, before the mask is ever built or inverted - checking the final
+    mask's max() afterward (like local_adjust does) would NOT be enough,
+    because inverting an all-zero degenerate mask produces an all-ONE mask,
+    silently turning a mis-click into "adjust the entire photo" instead of
+    a harmless no-op."""
+    h, w = img.shape[:2]
+    radius_x_px = radius_x / 100.0 * w
+    radius_y_px = radius_y / 100.0 * h
+    if radius_x_px < 1 or radius_y_px < 1:
+        return img
+    mask = _feathered_radial_mask(h, w, center_x, center_y, radius_x, radius_y, feather, invert)
+    return _apply_masked_adjustments(img, mask, **tone_kwargs)
+
+
+def _radial_mask_builder(params: dict, h: int, w: int) -> np.ndarray:
+    radius_x_px = params.get("radius_x", 10.0) / 100.0 * w
+    radius_y_px = params.get("radius_y", 10.0) / 100.0 * h
+    if radius_x_px < 1 or radius_y_px < 1:
+        return np.zeros((h, w), dtype=np.float32)
+    return _feathered_radial_mask(
+        h, w, params.get("center_x", 50.0), params.get("center_y", 50.0),
+        params.get("radius_x", 10.0), params.get("radius_y", 10.0),
+        params.get("feather", 15.0), params.get("invert", False),
+    )
+
+
 # Maps mask op type -> (params, h, w) -> mask, for callers that need JUST the
 # mask, not a full render (e.g. state.py's per-mask Color Mixer color-band
 # detection, which needs to know a mask's footprint without re-deriving the
@@ -466,6 +532,7 @@ def _linear_gradient_mask_builder(params: dict, h: int, w: int) -> np.ndarray:
 MASK_BUILDERS = {
     "local_adjust": _local_adjust_mask_builder,
     "linear_gradient_adjust": _linear_gradient_mask_builder,
+    "radial_adjust": _radial_mask_builder,
 }
 
 
@@ -485,4 +552,5 @@ OP_REGISTRY = {
     "crop": crop,
     "local_adjust": local_adjust,
     "linear_gradient_adjust": linear_gradient_adjust,
+    "radial_adjust": radial_adjust,
 }

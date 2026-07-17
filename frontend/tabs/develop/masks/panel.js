@@ -1,5 +1,5 @@
-// Generalized per-op-id panel for every mask shape (Lasso now; Radial/
-// Gradient/Brush in later phases). Each drawn mask is its own independent,
+// Generalized per-op-id panel for every mask shape (Lasso, Linear Gradient,
+// Radial now; Brush in a later phase). Each drawn mask is its own independent,
 // removable op (not a singleton slider) - reuses /api/op/add (creation,
 // from each shape's own draw module), /api/op/update (this panel's
 // controls), and /api/op/remove (same as the History panel's "remove"
@@ -13,10 +13,12 @@ import { escapeHtml, updateTrackFill } from "../../../core/utils.js";
 import { setActiveMask, reprojectActiveMaskBorder } from "./overlay.js";
 
 // Per-shape display config - a new shape needs an entry here, not new
-// render code in this file.
+// render code in this file. hasInvert (Radial) adds an "adjust outside
+// instead" checkbox above the tone sliders.
 export const SHAPE_CONFIG = {
   local_adjust: { itemLabel: "Selection" },
   linear_gradient_adjust: { itemLabel: "Gradient" },
+  radial_adjust: { itemLabel: "Radial", hasInvert: true },
 };
 
 const MASK_PARAM_DEFS = [
@@ -53,12 +55,14 @@ function renderMaskItems() {
         <div class="name">${cfg.itemLabel} ${index + 1}</div>
         <button class="del" type="button">remove</button>
       </div>
+      ${cfg.hasInvert ? '<label class="mask-invert-toggle"><input type="checkbox" class="invert-checkbox" /> Invert (adjust outside instead)</label>' : ""}
       <div class="mask-item-sliders"></div>
       <div class="section-label" style="margin-top:8px">Color Mixer</div>
       <div class="mask-color-mixer-body"></div>`;
     els.masksBody.appendChild(item);
     const slidersBody = item.querySelector(".mask-item-sliders");
     const colorMixerBody = item.querySelector(".mask-color-mixer-body");
+    const invertCheckbox = cfg.hasInvert ? item.querySelector(".invert-checkbox") : null;
     // Hovering an item's controls shows its boundary on the photo, so you can
     // see exactly what area a slider affects while adjusting it.
     item.addEventListener("mouseenter", () => setActiveMask(op.id));
@@ -83,6 +87,7 @@ function renderMaskItems() {
     let bandsLoaded = false;
     function gatherParams() {
       const params = {};
+      if (invertCheckbox) params.invert = invertCheckbox.checked;
       MASK_PARAM_DEFS.forEach(def => {
         const row = slidersBody.querySelector(`[data-field="${def.key}"]`);
         params[def.key] = parseFloat(row.querySelector('input[type=range]').value);
@@ -110,6 +115,11 @@ function renderMaskItems() {
         const data = await post("/api/op/update", { id: op.id, params: gatherParams() });
         applyLightweightUpdate(data);
       }, 120);
+    }
+
+    if (invertCheckbox) {
+      invertCheckbox.checked = !!op.params.invert;
+      invertCheckbox.addEventListener("change", commit);
     }
 
     MASK_PARAM_DEFS.forEach(def => {
