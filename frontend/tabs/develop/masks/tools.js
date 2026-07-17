@@ -73,7 +73,26 @@ export function trackMaskShapeMouseMove(clientX, clientY) {
   if (activeMaskTool && dragTools[activeMaskTool]) dragTools[activeMaskTool].onDragMove(clientX, clientY);
 }
 
+// Set right before a drag-based shape's onDragEnd runs, so lasso.js's
+// "click away to deselect" handler can tell a genuine standalone click
+// apart from the native "click" event the browser fires immediately after
+// ANY mousedown+mouseup pair on the same element - including the one that
+// just ended a Gradient/Radial drag. Without this, that trailing click was
+// calling setActiveMask(null) and hiding the newly-drawn mask's border a
+// moment after commitMaskOp had just shown it (a real bug: the mask itself
+// commits correctly - it's only the border-visibility feedback that broke).
+let justCommittedDragShape = false;
+
+export function consumeJustCommittedDragShape() {
+  const was = justCommittedDragShape;
+  justCommittedDragShape = false;
+  return was;
+}
+
 export function finishMaskShapeDrag(clientX, clientY) {
-  if (activeMaskTool && dragTools[activeMaskTool]) dragTools[activeMaskTool].onDragEnd(clientX, clientY);
+  if (activeMaskTool && dragTools[activeMaskTool]) {
+    justCommittedDragShape = true;
+    dragTools[activeMaskTool].onDragEnd(clientX, clientY);
+  }
   isDraggingMaskShape = false;
 }

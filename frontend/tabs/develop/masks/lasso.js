@@ -27,7 +27,10 @@ import {
   showLassoPolygon, hideMaskOverlay, registerMaskBorderRenderer,
   registerDrawInProgressCheck, reprojectActiveMaskBorder, setActiveMask,
 } from "./overlay.js";
-import { registerMaskTool, activateMaskTool, deactivateMaskTool, activeMaskTool } from "./tools.js";
+import {
+  registerMaskTool, activateMaskTool, deactivateMaskTool, activeMaskTool,
+  consumeJustCommittedDragShape,
+} from "./tools.js";
 
 export let isDraggingSelection = false; // mid-trace right now (between the first and second click)
 let lassoPoints = [];
@@ -136,7 +139,12 @@ els.zoomViewport.addEventListener("click", (e) => {
     // Not drawing - clicking the photo just deselects the active mask's
     // outline (the edit itself is untouched, only the visual boundary goes
     // away), same "click away to deselect" convention most editors use.
-    setActiveMask(null);
+    // EXCEPT when this click is the native "click" event the browser fires
+    // right after any mousedown+mouseup pair - including the one that just
+    // ended a Gradient/Radial drag - which would otherwise immediately
+    // hide the border commitMaskOp just showed for the mask that drag
+    // created.
+    if (!consumeJustCommittedDragShape()) setActiveMask(null);
     return;
   }
   if (!isDraggingSelection) {
