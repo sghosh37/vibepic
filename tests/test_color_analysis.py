@@ -33,7 +33,7 @@ def make_cast_test_image():
     img[:, :] = [0.3, 0.4, 0.9]
     yellow_true = np.array([0.85, 0.75, 0.15], dtype=np.float32)
     cast_gain = np.array([0.5, 0.65, 2.4], dtype=np.float32)  # simulates the bad as-shot WB
-    yellow_as_shot = np.clip(yellow_true * cast_gain * 0.4, 0.0, 1.0)  # + dimmer, as if shadowed
+    yellow_as_shot = np.clip(yellow_true * cast_gain * 0.2, 0.0, 1.0)  # + dimmer, as if shadowed
     img[85:140, 70:150] = yellow_as_shot
     return img
 

@@ -17,6 +17,7 @@ export const els = {
   editHistoryBody: document.getElementById("edit-history-body"),
   previewImg: document.getElementById("preview-img"),
   emptyState: document.getElementById("empty-state"),
+  canvasArea: document.getElementById("canvas-area"),
   zoomViewport: document.getElementById("zoom-viewport"),
   maskOverlay: document.getElementById("mask-overlay"),
   maskPolygon: document.getElementById("mask-polygon"),

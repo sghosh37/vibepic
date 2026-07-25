@@ -25,7 +25,15 @@ COLOR_BANDS = [
     ("Aqua", 180), ("Blue", 240), ("Purple", 270), ("Magenta", 300),
 ]
 BAND_WIDTH_DEG = 40  # passed as hue_width_deg to the actual edit op - unrelated to detection
-PRESENCE_THRESHOLD = 0.02
+# Was 0.02 (2%) - too aggressive in practice: a real, visibly-present accent
+# color (e.g. a thin strip of purple sky, a small colored object) can easily
+# mass-weight below 2% of a mask's pixels, especially once darker/less-
+# saturated tones get pushed down further by the sat*val weighting below -
+# and would silently vanish from the Color Mixer entirely rather than just
+# ranking low. 0.005 (0.5%) still filters genuine noise (a handful of stray/
+# antialiased pixels at a mask's feathered edge) while surfacing real,
+# visible-but-minor colors a user would reasonably want to adjust.
+PRESENCE_THRESHOLD = 0.005
 
 
 def _gray_world_correct(img: np.ndarray) -> np.ndarray:

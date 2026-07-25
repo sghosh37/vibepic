@@ -20,9 +20,13 @@
   #mask-hint { color: var(--accent); font-size: 11px; margin-bottom: 8px; }
   .mask-item { margin-bottom: 11px; padding-bottom: 11px; border-bottom: 1px solid var(--border); }
   .mask-item:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
-  .mask-item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
-  .mask-item-head .name { font-size: 11px; font-weight: 600; color: var(--text-primary); }
+  .mask-item-head { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .mask-item-head .name { flex: 1; font-size: 11px; font-weight: 600; color: var(--text-primary); }
+  .mask-item-head .chevron { color: var(--text-dim); font-size: 9px; transition: transform 0.15s; }
+  .mask-item:not(.open) .mask-item-head .chevron { transform: rotate(-90deg); }
   .mask-item-head .del { color: var(--danger); cursor: pointer; font-family: var(--font-mono); background: none; border: none; padding: 2px 6px; font-size: 10.5px; }
+  .mask-item-body { display: none; margin-top: 8px; }
+  .mask-item.open .mask-item-body { display: block; }
   .mask-invert-toggle {
     display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary);
     cursor: pointer; margin-bottom: 8px; user-select: none;

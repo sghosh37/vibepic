@@ -71,6 +71,24 @@ els.zoomInBtn.addEventListener("click", () => setZoom(zoomLevel + ZOOM_STEP));
 els.zoomOutBtn.addEventListener("click", () => setZoom(zoomLevel - ZOOM_STEP));
 els.zoomLevelLabel.addEventListener("click", resetZoom);
 
+// "f" toggles the canvas area (photo + zoom controls, so you can still
+// zoom/pan without exiting) in and out of the browser's native fullscreen.
+// Reads document.fullscreenElement as the source of truth rather than
+// tracking our own on/off flag, so exiting via Escape or the browser's own
+// fullscreen UI (not just pressing "f" again) never desyncs.
+window.addEventListener("keydown", (e) => {
+  if (e.key.toLowerCase() !== "f" || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = document.activeElement ? document.activeElement.tagName : "";
+  if (tag === "INPUT" || tag === "TEXTAREA") return; // don't hijack typing "f" into a text field
+  if (!state.loaded) return;
+  e.preventDefault();
+  if (document.fullscreenElement) {
+    document.exitFullscreen();
+  } else {
+    els.canvasArea.requestFullscreen().catch(() => {});
+  }
+});
+
 els.zoomViewport.addEventListener("wheel", (e) => {
   if (els.previewImg.style.display === "none") return;
   e.preventDefault();

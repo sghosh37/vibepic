@@ -39,33 +39,82 @@ const MASK_PARAM_DEFS = [
 // silently re-fetch and re-render bands for the 1st and 2nd too.
 const maskColorBandsCache = {};
 
+// Which mask's controls are expanded - at most one at a time (mutual
+// exclusivity, same convention as the top-level Light & Color/Skin & Lips/
+// Masks/etc. collapsible sections, but scoped to just the items inside this
+// panel so expanding one mask never collapses the whole Masks section
+// itself). knownMaskOpIds is the id set from the PREVIOUS render, used to
+// detect "a mask was just created" (renderMaskItems only runs on
+// structural changes - op add/remove/photo load/undo/redo - never on a
+// plain slider commit, since it's registered without {lightweight: true}),
+// so the newest mask auto-expands on creation but an in-place re-render
+// from the user manually toggling a different item open doesn't fight
+// their choice.
+let expandedMaskOpId = null;
+let knownMaskOpIds = new Set();
+
 function renderMaskItems() {
   const ops = state.ops.filter(o => o.type in SHAPE_CONFIG);
   els.masksBody.innerHTML = "";
   if (ops.length === 0) {
     els.masksBody.innerHTML = '<div class="color-bands-empty">No masks yet</div>';
+    expandedMaskOpId = null;
+    knownMaskOpIds = new Set();
     return;
   }
-  ops.forEach((op, index) => {
+
+  const currentIds = new Set(ops.map(o => o.id));
+  if (ops.some(o => !knownMaskOpIds.has(o.id))) {
+    // A mask was just created (add_op always appends, so the true newest
+    // is the last entry, not necessarily whichever new id was found first).
+    expandedMaskOpId = ops[ops.length - 1].id;
+  } else if (expandedMaskOpId !== null && !currentIds.has(expandedMaskOpId)) {
+    // The previously-expanded mask was just removed - fall back to the
+    // newest remaining one rather than leaving everything collapsed.
+    expandedMaskOpId = ops.length ? ops[ops.length - 1].id : null;
+  }
+  knownMaskOpIds = currentIds;
+
+  // Newest first (matches the History panel's own "newest first"
+  // convention), but numbered by stable creation order rather than current
+  // display position, so an existing mask's label never changes just
+  // because a newer one was added on top of it.
+  const numbered = ops.map((op, i) => ({ op, number: i + 1 }));
+  numbered.slice().reverse().forEach(({ op, number }) => {
     const cfg = SHAPE_CONFIG[op.type];
+    const isExpanded = op.id === expandedMaskOpId;
     const item = document.createElement("div");
-    item.className = "mask-item";
+    item.className = "mask-item" + (isExpanded ? " open" : "");
     item.innerHTML = `
       <div class="mask-item-head">
-        <div class="name">${cfg.itemLabel} ${index + 1}</div>
+        <div class="name">${cfg.itemLabel} ${number}</div>
+        <span class="chevron">▾</span>
         <button class="del" type="button">remove</button>
       </div>
-      ${cfg.hasInvert ? '<label class="mask-invert-toggle"><input type="checkbox" class="invert-checkbox" /> Invert (adjust outside instead)</label>' : ""}
-      <div class="mask-item-sliders"></div>
-      <div class="section-label" style="margin-top:8px">Color Mixer</div>
-      <div class="mask-color-mixer-body"></div>`;
+      <div class="mask-item-body">
+        ${cfg.hasInvert ? '<label class="mask-invert-toggle"><input type="checkbox" class="invert-checkbox" /> Invert (adjust outside instead)</label>' : ""}
+        <div class="mask-item-sliders"></div>
+        <div class="section-label" style="margin-top:8px">Color Mixer</div>
+        <div class="mask-color-mixer-body"></div>
+      </div>`;
     els.masksBody.appendChild(item);
     const slidersBody = item.querySelector(".mask-item-sliders");
     const colorMixerBody = item.querySelector(".mask-color-mixer-body");
     const invertCheckbox = cfg.hasInvert ? item.querySelector(".invert-checkbox") : null;
     // Hovering an item's controls shows its boundary on the photo, so you can
-    // see exactly what area a slider affects while adjusting it.
+    // see exactly what area a slider affects while adjusting it - works
+    // regardless of expanded/collapsed state.
     item.addEventListener("mouseenter", () => setActiveMask(op.id));
+
+    // Clicking the head toggles this mask's controls open/closed, closing
+    // whichever other one was open (mutual exclusivity) - a full re-render
+    // is simplest here since expandedMaskOpId is the single source of truth
+    // every item's open/closed class is derived from.
+    item.querySelector(".mask-item-head").addEventListener("click", (e) => {
+      if (e.target.closest(".del")) return;
+      expandedMaskOpId = isExpanded ? null : op.id;
+      renderMaskItems();
+    });
 
     // One shared debounce timer + a gather-from-DOM read for ALL controls in
     // this item (not a per-slider `{...op.params, x: v}` spread) - with 9
@@ -210,14 +259,35 @@ function renderMaskItems() {
       });
     }
 
+    // maskColorBandsCache stores which colors were DETECTED (name/hue -
+    // stable for the lifetime of this mask, from a one-time analysis pass)
+    // so re-opening this mask never re-runs that analysis. But the cached
+    // response also carries a saturation/luminance SNAPSHOT from whenever
+    // it was fetched, which goes stale the moment the user adjusts a band
+    // slider - re-merging the cached band list with op.params.color_bands
+    // (kept live-current by every applyLightweightUpdate) on every render
+    // is what stops a value like Magenta's saturation from visually
+    // reverting to 0 the next time this mask's panel re-renders (e.g.
+    // collapsing and re-expanding it, or any other mask being added/removed).
+    function withCurrentBandValues(detectedBands) {
+      const currentByHue = {};
+      (op.params.color_bands || []).forEach(b => { currentByHue[b.hue_deg] = b; });
+      return detectedBands.map(band => ({
+        ...band,
+        saturation_delta: currentByHue[band.hue_deg]?.saturation_delta ?? 0,
+        luminance_delta: currentByHue[band.hue_deg]?.luminance_delta ?? 0,
+      }));
+    }
+
     if (maskColorBandsCache[op.id]) {
-      renderMaskColorBandRows(maskColorBandsCache[op.id]);
+      const cached = maskColorBandsCache[op.id];
+      renderMaskColorBandRows({ ...cached, bands: withCurrentBandValues(cached.bands) });
     } else {
       colorMixerBody.innerHTML = '<div class="color-bands-empty">Detecting colors...</div>';
       post("/api/mask/color_bands", { id: op.id }).then(data => {
         if (!item.isConnected) return; // this item was torn down before the fetch resolved
         maskColorBandsCache[op.id] = data;
-        renderMaskColorBandRows(data);
+        renderMaskColorBandRows({ ...data, bands: withCurrentBandValues(data.bands) });
       }).catch(() => {
         if (!item.isConnected) return;
         colorMixerBody.innerHTML = '<div class="color-bands-empty">Couldn\'t analyze colors for this mask</div>';
