@@ -133,6 +133,16 @@ class Session:
         self._history_index: int = -1
         self.tether_destination_folder: str | None = None
         self._tether_captures: list[dict] = []  # session-only, newest last
+        self._tether_last_seen_captured: str | None = None
+        self._tether_capture_in_progress: bool = False
+        # digiCamControl's own lastcaptured report for a RAW+JPEG shot names
+        # the JPEG half - the RAW sibling isn't necessarily on disk yet
+        # (observed live: anywhere from under a minute to over ten minutes
+        # later). Rather than ever showing the JPEG as a placeholder strip
+        # entry, a not-yet-arrived shot's original reported filename is held
+        # here until its RAW sibling actually exists - only then does it
+        # become a real, single strip entry, named for the RAW file.
+        self._tether_pending_raw_filenames: list[str] = []
         self._lock = threading.Lock()
 
     def reset(self) -> None:
@@ -149,6 +159,9 @@ class Session:
         self._skin_masks = {}
         self.tether_destination_folder = None
         self._tether_captures = []
+        self._tether_last_seen_captured = None
+        self._tether_capture_in_progress = False
+        self._tether_pending_raw_filenames = []
         self._reset_history()
 
     def _invalidate_skin_regions(self) -> None:
@@ -273,23 +286,47 @@ class Session:
         if not os.path.isdir(path):
             raise ValueError(f"Not a folder: {path}")
         self.tether_destination_folder = os.path.normpath(path)
+        # Best-effort baseline so the passive shutter-watch poll (see
+        # tether_check_new_capture) doesn't mistake whatever digiCamControl's
+        # pre-existing lastcaptured value is (possibly from a previous
+        # session entirely) for a brand-new capture on its very first check.
+        try:
+            result = tether.get_last_captured()
+            if result["status"] == "ok":
+                self._tether_last_seen_captured = result["filename"]
+        except Exception:
+            pass
         return {"tether_destination_folder": self.tether_destination_folder}
 
-    def tether_capture(self) -> dict:
-        if self.tether_destination_folder is None:
-            raise RuntimeError("No tether destination folder set")
-        result = tether.capture(self.tether_destination_folder)
-        if result["status"] != "ok":
-            return result
+    def _add_capture_entry(self, filename: str) -> dict:
+        """Appends a real strip entry - only ever called with a filename
+        that's confirmed to exist on disk right now (either already a RAW
+        file, or a RAW sibling _check_pending_raw_arrivals just found).
 
-        filename = library.prefer_raw_sibling(self.tether_destination_folder, result["filename"])
+        A single shot's RAW file can end up resolved via two independent
+        routes - digiCamControl's own lastcaptured eventually naming it
+        directly, AND the pending-queue check finding it as the sibling of
+        the earlier JPEG report - so this guards on exact filename identity
+        (never inference/guessing) before adding: if that RAW file is
+        already a strip entry, return the existing one instead of a
+        duplicate. Also drops any pending entry for the same base name,
+        since a camera guarantees a RAW+JPEG pair always shares one -
+        without this, a JPEG report that arrives after its RAW was already
+        added via the other route would sit in the pending queue forever."""
+        base = os.path.splitext(filename)[0].lower()
+        self._tether_pending_raw_filenames = [
+            f for f in self._tether_pending_raw_filenames if os.path.splitext(f)[0].lower() != base
+        ]
+
+        existing = next((c for c in self._tether_captures if c["filename"].lower() == filename.lower()), None)
+        if existing is not None:
+            return existing
+
         abs_path = os.path.join(self.tether_destination_folder, filename)
-        # The RAW sibling can pass the exists() check in prefer_raw_sibling
-        # while still mid-transfer (a 25-30MB CR2 doesn't land instantly) -
+        # A 25-30MB CR2 can pass the exists() check while still mid-transfer -
         # a single immediate thumbnail attempt can hit a truncated file and
-        # fail, permanently showing no preview for that capture even though
-        # the file finishes writing a moment later. Retry briefly instead of
-        # giving up on the first failure.
+        # fail, permanently showing no preview even though the file finishes
+        # writing a moment later. Retry briefly instead of giving up at once.
         thumb_b64 = None
         deadline = time.monotonic() + 3.0
         while True:
@@ -305,7 +342,97 @@ class Session:
             "thumb_b64": thumb_b64, "timestamp": time.time(),
         }
         self._tether_captures.append(capture)
-        return {"status": "ok", "capture": capture}
+        return capture
+
+    def _process_new_capture(self, raw_filename: str) -> dict | None:
+        """Shared by an active vibepic-triggered capture and the passive
+        shutter-watch poll - both end up here once they've claimed a
+        newly-seen lastcaptured filename. Returns a strip entry immediately
+        only if the RAW file is already on disk (either raw_filename IS one,
+        or its sibling already exists) - otherwise this shot is held as
+        pending and None is returned. Never creates a strip entry from a
+        JPEG: _check_pending_raw_arrivals (polled continuously) is what
+        actually surfaces the entry, once, directly under the RAW's own
+        name, whenever that file actually lands - observed live to take
+        anywhere from under a minute to over ten minutes for a RAW+JPEG
+        shot, so there's no useful fixed wait to pick here."""
+        resolved = library.prefer_raw_sibling(self.tether_destination_folder, raw_filename, wait_s=0)
+        if resolved != raw_filename:
+            return self._add_capture_entry(resolved)
+        if os.path.splitext(raw_filename)[1].lower() in library.RAW_EXTENSIONS:
+            return self._add_capture_entry(raw_filename)
+        if raw_filename not in self._tether_pending_raw_filenames:
+            self._tether_pending_raw_filenames.append(raw_filename)
+        return None
+
+    def _check_pending_raw_arrivals(self) -> dict | None:
+        """Called on every poll tick regardless of whether lastcaptured
+        itself changed - re-checks each pending shot's own original
+        filename for its RAW sibling (never inferring "the same shot" from
+        anything else, like which entry happens to be most recent), and
+        surfaces it the moment that RAW file actually exists. Cheap (an
+        instant exists() check per pending item), so safe to call this
+        often."""
+        for raw_filename in list(self._tether_pending_raw_filenames):
+            resolved = library.prefer_raw_sibling(self.tether_destination_folder, raw_filename, wait_s=0)
+            if resolved != raw_filename:
+                self._tether_pending_raw_filenames.remove(raw_filename)
+                return self._add_capture_entry(resolved)
+        return None
+
+    def tether_capture(self) -> dict:
+        if self.tether_destination_folder is None:
+            raise RuntimeError("No tether destination folder set")
+        self._tether_capture_in_progress = True
+        try:
+            result = tether.capture(self.tether_destination_folder)
+            if result["status"] != "ok":
+                return result
+            # capture may be None here - the shutter fired and the shot is
+            # saved, but its RAW sibling isn't on disk yet (already tracked
+            # as pending by now). The passive poll below (which keeps
+            # running on its own timer regardless of this request) is what
+            # surfaces it in the strip once it's ready.
+            capture = self._process_new_capture(result["filename"])
+            # Claim whatever we actually ended up with: the RESOLVED RAW
+            # filename if it was already on disk, or digiCamControl's own
+            # raw report if it's still pending. Without this, an immediate
+            # re-report of the exact same value (e.g. lastcaptured settling
+            # on the RAW's own name right after we already resolved and
+            # added it) would look like a brand-new capture to the passive
+            # poll and add a second entry for the same shot.
+            self._tether_last_seen_captured = capture["filename"] if capture is not None else result["filename"]
+            return {"status": "ok", "capture": capture}
+        finally:
+            self._tether_capture_in_progress = False
+
+    def tether_check_new_capture(self) -> dict | None:
+        """Passively notices a capture vibepic didn't itself trigger (e.g.
+        the camera's own physical shutter button) - polled from the
+        frontend's existing status-poll cycle. Skips entirely while an
+        active tether_capture() is in flight, since that path already
+        claims and processes its own result; that's what stops the two
+        paths from racing each other over the same new filename."""
+        if self.tether_destination_folder is None or self._tether_capture_in_progress:
+            return None
+        result = tether.get_last_captured()
+        if result["status"] == "ok" and result["filename"]:
+            with self._lock:
+                if self._tether_last_seen_captured is None:
+                    self._tether_last_seen_captured = result["filename"]  # first check just baselines
+                    is_new = False
+                else:
+                    # Compared case-insensitively - Windows filesystems are,
+                    # and digiCamControl's own reported casing for the same
+                    # file isn't guaranteed consistent between two reads.
+                    is_new = result["filename"].lower() != self._tether_last_seen_captured.lower()
+                    if is_new:
+                        self._tether_last_seen_captured = result["filename"]
+            if is_new:
+                capture = self._process_new_capture(result["filename"])
+                if capture is not None:
+                    return capture
+        return self._check_pending_raw_arrivals()
 
     def _require_loaded(self):
         if self.stack is None or self._decoded_full is None:

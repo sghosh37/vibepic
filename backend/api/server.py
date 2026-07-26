@@ -365,6 +365,9 @@ class Handler(BaseHTTPRequestHandler):
                 result = session.tether_capture()
                 self._send_json(result)
 
+            elif self.path == "/api/tether/check_new_capture":
+                self._send_json({"capture": session.tether_check_new_capture()})
+
             elif self.path == "/api/metadata/update":
                 result = session.update_metadata(body["overrides"])
                 self._send_json(result)

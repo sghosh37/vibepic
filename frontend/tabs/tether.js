@@ -209,6 +209,15 @@ async function pollStatus() {
   } catch (e) {
     // transient - leave the last-known banner up rather than flashing errors every couple seconds
   }
+  // Passively notice a capture vibepic didn't itself trigger (e.g. the
+  // camera's own physical shutter button) - piggybacks on this same poll
+  // cycle rather than running its own separate timer.
+  try {
+    const { capture } = await post("/api/tether/check_new_capture");
+    if (capture) renderCapture(capture);
+  } catch (e) {
+    // transient - next tick will retry
+  }
 }
 
 els.chooseDestBtn.addEventListener("click", async () => {
@@ -254,8 +263,24 @@ function renderLastCapture(capture) {
   resetZoom();
 }
 
+// Keyed by capture.timestamp, which the backend keeps stable even when a
+// RAW+JPEG shot's strip entry gets upgraded in place (JPEG fallback -> RAW
+// sibling arriving late) - lets an "update" for an already-rendered capture
+// refresh its existing cell instead of inserting a visually duplicate one.
+const captureEntriesByTimestamp = new Map();
+
 function renderCapture(capture) {
   renderLastCapture(capture);
+
+  const existing = captureEntriesByTimestamp.get(capture.timestamp);
+  if (existing) {
+    existing.data = capture; // keep the click handler's closure pointed at the latest data
+    existing.cell.querySelector(".thumb-img-wrap").innerHTML = capture.thumb_b64
+      ? `<img src="data:image/jpeg;base64,${capture.thumb_b64}" />`
+      : '<span class="tether-capture-pending">⚠</span>';
+    existing.cell.querySelector(".name").textContent = capture.filename;
+    return;
+  }
 
   document.querySelector(".tether-captures-empty")?.remove();
   const cell = document.createElement("div");
@@ -265,8 +290,10 @@ function renderCapture(capture) {
       ? `<img src="data:image/jpeg;base64,${capture.thumb_b64}" />`
       : '<span class="tether-capture-pending">⚠</span>'}</div>
     <div class="name">${escapeHtml(capture.filename)}</div>`;
-  cell.addEventListener("click", () => renderLastCapture(capture));
+  const entry = { cell, data: capture };
+  cell.addEventListener("click", () => renderLastCapture(entry.data));
   els.capturesStrip.insertBefore(cell, els.capturesStrip.firstChild);
+  captureEntriesByTimestamp.set(capture.timestamp, entry);
 }
 
 els.captureBtn.addEventListener("click", async () => {
@@ -276,7 +303,11 @@ els.captureBtn.addEventListener("click", async () => {
   try {
     const data = await post("/api/tether/capture");
     if (data.status === "ok") {
-      renderCapture(data.capture);
+      // data.capture can be null - shutter fired and the shot is saved, but
+      // its RAW file isn't on disk yet (can take anywhere from seconds to
+      // several minutes). The ongoing status poll's passive check will add
+      // it to the strip, under its real RAW filename, once it's ready.
+      if (data.capture) renderCapture(data.capture);
     } else {
       alert(data.message || `Capture didn't complete (${data.status}).`);
     }

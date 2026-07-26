@@ -156,3 +156,18 @@ def capture(folder: str, timeout_s: float = CAPTURE_TIMEOUT) -> dict:
             "message": f"Couldn't reach digiCamControl at {TETHER_HOST} - is it running with "
                        f"Settings -> Webserver enabled?",
         }
+
+
+def get_last_captured() -> dict:
+    """One-shot lastcaptured fetch (no poll loop, unlike capture() above) -
+    for passively noticing a capture vibepic didn't itself trigger (e.g.
+    the camera's own physical shutter button)."""
+    try:
+        filename = _slc("get", "lastcaptured")
+        return {"status": "ok", "filename": filename if filename else None}
+    except urllib.error.URLError:
+        return {
+            "status": "not_connected", "filename": None,
+            "message": f"Couldn't reach digiCamControl at {TETHER_HOST} - is it running with "
+                       f"Settings -> Webserver enabled?",
+        }

@@ -19,6 +19,7 @@ import shutil
 import urllib.parse
 
 from backend.engine import tether, library
+from backend.api.state import Session
 
 TEST_DIR = os.path.join(os.path.dirname(__file__), "output", "tether_raw_sibling_test")
 
@@ -234,6 +235,269 @@ def check_capture_timeout_mocked():
     print("[6] capture (mocked): timeout path OK when lastcaptured never changes")
 
 
+def check_tether_check_new_capture():
+    # Session-level passive shutter-watch polling: notices a capture
+    # vibepic didn't itself trigger (e.g. the camera's own physical
+    # shutter button), without double-processing a capture that
+    # tether_capture() already handled itself.
+    session = Session()
+    session.tether_destination_folder = TEST_DIR
+    os.makedirs(TEST_DIR, exist_ok=True)
+
+    responses = ["IMG_0001.CR2", "IMG_0001.CR2", "IMG_0002.CR2", "IMG_0002.CR2"]
+    calls = {"n": 0}
+
+    def fake_get_last_captured():
+        value = responses[min(calls["n"], len(responses) - 1)]
+        calls["n"] += 1
+        return {"status": "ok", "filename": value}
+
+    orig_get_last_captured = tether.get_last_captured
+    orig_get_thumb = library.get_cached_thumbnail_b64
+    tether.get_last_captured = fake_get_last_captured
+    library.get_cached_thumbnail_b64 = lambda *a, **k: "fake_thumb_b64"
+    try:
+        assert session.tether_check_new_capture() is None, "first check must only baseline, not report a capture"
+        assert session.tether_check_new_capture() is None, "unchanged value - nothing new to report"
+
+        result = session.tether_check_new_capture()
+        assert result is not None and result["filename"] == "IMG_0002.CR2"
+        assert session._tether_captures == [result]
+
+        assert session.tether_check_new_capture() is None, "same new value repeated - already handled"
+        assert len(session._tether_captures) == 1, "must not double-add the same capture"
+
+        session._tether_capture_in_progress = True
+        assert session.tether_check_new_capture() is None, "must be skipped entirely while a capture is in flight"
+        session._tether_capture_in_progress = False
+
+        print("    OK - baselines on first check, detects genuine changes, ignores repeats, "
+              "skips while a capture is in flight")
+    finally:
+        tether.get_last_captured = orig_get_last_captured
+        library.get_cached_thumbnail_b64 = orig_get_thumb
+        shutil.rmtree(TEST_DIR, ignore_errors=True)
+    print("[7] Session.tether_check_new_capture: passive shutter-watch polling OK")
+
+
+def check_tether_capture_no_duplicate_on_raw_settle():
+    # Regression: a RAW+JPEG capture can have digiCamControl's lastcaptured
+    # settle on the JPEG name first (tether.capture()'s return value), then
+    # a moment later on the RAW file's own name once its larger transfer
+    # finishes - simulated here by get_last_captured reporting the RAW name
+    # on the very next passive poll. Must NOT show as a second capture.
+    session = Session()
+    session.tether_destination_folder = TEST_DIR
+    os.makedirs(TEST_DIR, exist_ok=True)
+    open(os.path.join(TEST_DIR, "IMG_0005.cr2"), "wb").close()  # RAW sibling already on disk
+
+    orig_capture = tether.capture
+    orig_get_last_captured = tether.get_last_captured
+    orig_get_thumb = library.get_cached_thumbnail_b64
+    tether.capture = lambda folder, timeout_s=None: {"status": "ok", "filename": "IMG_0005.JPG"}
+    tether.get_last_captured = lambda: {"status": "ok", "filename": "IMG_0005.cr2"}
+    library.get_cached_thumbnail_b64 = lambda *a, **k: "fake_thumb_b64"
+    try:
+        result = session.tether_capture()
+        assert result["status"] == "ok"
+        assert result["capture"]["filename"] == "IMG_0005.cr2"
+        assert len(session._tether_captures) == 1
+
+        assert session.tether_check_new_capture() is None, \
+            "RAW file's own later-reported filename must not re-trigger a duplicate capture"
+        assert len(session._tether_captures) == 1
+
+        print("[8] Session.tether_capture: RAW+JPEG two-stage lastcaptured settle doesn't duplicate the strip entry")
+    finally:
+        tether.capture = orig_capture
+        tether.get_last_captured = orig_get_last_captured
+        library.get_cached_thumbnail_b64 = orig_get_thumb
+        shutil.rmtree(TEST_DIR, ignore_errors=True)
+
+
+def check_tether_capture_returns_none_when_raw_still_pending():
+    # The shutter fired and the shot is genuinely saved, but its RAW sibling
+    # isn't on disk yet - tether_capture() must never surface the JPEG,
+    # returning capture=None instead and tracking the shot as pending for
+    # the ongoing passive poll to pick up once the RAW lands.
+    session = Session()
+    session.tether_destination_folder = TEST_DIR
+
+    orig_capture = tether.capture
+    tether.capture = lambda folder, timeout_s=None: {"status": "ok", "filename": "IMG_0080.JPG"}
+    try:
+        result = session.tether_capture()
+        assert result["status"] == "ok"
+        assert result["capture"] is None, "must not surface the JPEG while its RAW sibling is still pending"
+        assert session._tether_captures == []
+        assert session._tether_pending_raw_filenames == ["IMG_0080.JPG"]
+        print("[8b] Session.tether_capture: returns capture=None (never a JPEG) while the RAW is still pending")
+    finally:
+        tether.capture = orig_capture
+        session._tether_pending_raw_filenames = []
+
+
+def check_tether_check_new_capture_pending_raw_resolves_without_ever_showing_jpeg():
+    # A physical-shutter-triggered RAW+JPEG capture can have the RAW sibling
+    # not exist yet for many polls in a row (observed live: this can take
+    # anywhere from under a minute to over ten minutes) - the JPEG must
+    # never appear in the strip at all. The shot surfaces exactly once,
+    # directly under its RAW filename, only once that file actually exists -
+    # by re-checking the pending shot's OWN original filename each poll,
+    # never by inferring "the same shot" from anything else like which
+    # entry happens to be most recent.
+    session = Session()
+    session.tether_destination_folder = TEST_DIR
+    os.makedirs(TEST_DIR, exist_ok=True)
+
+    orig_get_last_captured = tether.get_last_captured
+    orig_get_thumb = library.get_cached_thumbnail_b64
+    library.get_cached_thumbnail_b64 = lambda *a, **k: "fake_thumb_b64"
+    responses = iter(["IMG_0019.cr2", "IMG_0020.JPG"])
+    tether.get_last_captured = lambda: {"status": "ok", "filename": next(responses, "IMG_0020.JPG")}
+    try:
+        assert session.tether_check_new_capture() is None  # baseline on IMG_0019.cr2
+
+        assert session.tether_check_new_capture() is None, "RAW not on disk yet - nothing should show"
+        assert session._tether_captures == []
+        assert session._tether_pending_raw_filenames == ["IMG_0020.JPG"]
+
+        # Still not ready on a later poll - lastcaptured never itself moves
+        # past the JPEG's name, matching what's actually been observed live.
+        assert session.tether_check_new_capture() is None
+        assert session._tether_captures == []
+
+        # RAW sibling finally lands on disk.
+        open(os.path.join(TEST_DIR, "IMG_0020.cr2"), "wb").close()
+        result = session.tether_check_new_capture()
+        assert result is not None and result["filename"] == "IMG_0020.cr2"
+        assert len(session._tether_captures) == 1, "must appear exactly once, directly as the RAW file"
+        assert session._tether_pending_raw_filenames == []
+
+        assert session.tether_check_new_capture() is None, "nothing left to do afterward"
+
+        print("[9] Session.tether_check_new_capture: a pending RAW+JPEG shot never shows the JPEG - "
+              "it appears exactly once, once the RAW file actually exists")
+    finally:
+        tether.get_last_captured = orig_get_last_captured
+        library.get_cached_thumbnail_b64 = orig_get_thumb
+        shutil.rmtree(TEST_DIR, ignore_errors=True)
+
+
+def check_tether_check_new_capture_case_insensitive():
+    # Windows filesystems are case-insensitive, but digiCamControl's own
+    # reported casing for the SAME file isn't guaranteed consistent between
+    # two separate lastcaptured reads - a naive case-sensitive comparison
+    # would misread that as a brand-new capture and duplicate the strip
+    # entry for a shot that never actually changed.
+    session = Session()
+    session.tether_destination_folder = TEST_DIR
+    os.makedirs(TEST_DIR, exist_ok=True)
+    responses = iter(["IMG_0030.CR2", "img_0030.cr2"])  # same file, different case reported
+
+    orig_get_last_captured = tether.get_last_captured
+    orig_get_thumb = library.get_cached_thumbnail_b64
+    tether.get_last_captured = lambda: {"status": "ok", "filename": next(responses)}
+    library.get_cached_thumbnail_b64 = lambda *a, **k: "fake_thumb_b64"
+    try:
+        assert session.tether_check_new_capture() is None  # baseline on IMG_0030.CR2
+        assert session.tether_check_new_capture() is None, \
+            "same file reported with different case must not look like a new capture"
+        print("[10] Session.tether_check_new_capture: case differences in digiCamControl's reported "
+              "filename don't cause duplicates")
+    finally:
+        tether.get_last_captured = orig_get_last_captured
+        library.get_cached_thumbnail_b64 = orig_get_thumb
+        shutil.rmtree(TEST_DIR, ignore_errors=True)
+
+
+def check_tether_check_new_capture_multiple_pending_resolve_independently():
+    # Two different shots can both be waiting on their RAW sibling at once
+    # (RAW transfers observed taking minutes live, so a burst of shots
+    # easily overlaps) - each must resolve to its OWN RAW file only, never
+    # confused with another pending shot just because it's "the most
+    # recent" one or similar - there's no guessing involved, each pending
+    # filename is checked against its own, exact base name.
+    session = Session()
+    session.tether_destination_folder = TEST_DIR
+    os.makedirs(TEST_DIR, exist_ok=True)
+
+    orig_get_last_captured = tether.get_last_captured
+    orig_get_thumb = library.get_cached_thumbnail_b64
+    library.get_cached_thumbnail_b64 = lambda *a, **k: "fake_thumb_b64"
+    responses = iter(["IMG_0049.cr2", "DSC_0050.JPG", "DSC_0051.JPG"])
+    tether.get_last_captured = lambda: {"status": "ok", "filename": next(responses, "DSC_0051.JPG")}
+    try:
+        assert session.tether_check_new_capture() is None  # baseline
+        assert session.tether_check_new_capture() is None  # DSC_0050.JPG detected, pending
+        assert session.tether_check_new_capture() is None  # DSC_0051.JPG detected, pending
+        assert sorted(session._tether_pending_raw_filenames) == ["DSC_0050.JPG", "DSC_0051.JPG"]
+
+        # Only DSC_0051's RAW has landed so far - DSC_0050 must stay pending.
+        open(os.path.join(TEST_DIR, "DSC_0051.cr2"), "wb").close()
+        result = session.tether_check_new_capture()
+        assert result is not None and result["filename"] == "DSC_0051.cr2"
+        assert session._tether_pending_raw_filenames == ["DSC_0050.JPG"], \
+            "resolving one pending shot must not affect the other"
+
+        # Now DSC_0050's RAW lands too.
+        open(os.path.join(TEST_DIR, "DSC_0050.cr2"), "wb").close()
+        result = session.tether_check_new_capture()
+        assert result is not None and result["filename"] == "DSC_0050.cr2"
+        assert session._tether_pending_raw_filenames == []
+        assert {c["filename"] for c in session._tether_captures} == {"DSC_0050.cr2", "DSC_0051.cr2"}
+
+        print("[11] Session.tether_check_new_capture: multiple pending shots resolve to their own "
+              "RAW sibling independently, never confused with each other")
+    finally:
+        tether.get_last_captured = orig_get_last_captured
+        library.get_cached_thumbnail_b64 = orig_get_thumb
+        shutil.rmtree(TEST_DIR, ignore_errors=True)
+
+
+def check_tether_check_new_capture_no_duplicate_when_lastcaptured_later_names_raw_directly():
+    # Regression (observed live): digiCamControl's lastcaptured can report
+    # a shot's JPEG first (queued as pending, no RAW sibling on disk yet),
+    # then on a LATER poll report that SAME shot's RAW filename directly -
+    # this must not add a second strip entry once the now-redundant pending
+    # JPEG entry would otherwise also resolve to the very same RAW file.
+    session = Session()
+    session.tether_destination_folder = TEST_DIR
+    os.makedirs(TEST_DIR, exist_ok=True)
+
+    orig_get_last_captured = tether.get_last_captured
+    orig_get_thumb = library.get_cached_thumbnail_b64
+    library.get_cached_thumbnail_b64 = lambda *a, **k: "fake_thumb_b64"
+    responses = iter(["DSC_0071.cr2", "DSC_0072.JPG", "DSC_0072.cr2"])
+    tether.get_last_captured = lambda: {"status": "ok", "filename": next(responses, "DSC_0072.cr2")}
+    try:
+        assert session.tether_check_new_capture() is None  # baseline on DSC_0071.cr2
+
+        assert session.tether_check_new_capture() is None  # DSC_0072.JPG detected, RAW not on disk yet - pending
+        assert session._tether_pending_raw_filenames == ["DSC_0072.JPG"]
+
+        # RAW sibling lands on disk, AND lastcaptured itself moves on to
+        # report it directly on the very next poll - before the pending
+        # check for DSC_0072.JPG gets an independent chance to notice it.
+        open(os.path.join(TEST_DIR, "DSC_0072.cr2"), "wb").close()
+        result = session.tether_check_new_capture()
+        assert result is not None and result["filename"] == "DSC_0072.cr2"
+        assert len(session._tether_captures) == 1
+        assert session._tether_pending_raw_filenames == [], \
+            "the now-redundant pending JPEG entry for the same shot must be dropped immediately"
+
+        # Further polls (lastcaptured staying on DSC_0072.cr2) must not add a second entry.
+        assert session.tether_check_new_capture() is None
+        assert len(session._tether_captures) == 1
+
+        print("[12] Session.tether_check_new_capture: no duplicate when lastcaptured later names the RAW "
+              "directly while its JPEG report is still pending")
+    finally:
+        tether.get_last_captured = orig_get_last_captured
+        library.get_cached_thumbnail_b64 = orig_get_thumb
+        shutil.rmtree(TEST_DIR, ignore_errors=True)
+
+
 def main():
     check_parse_list()
     check_not_connected()
@@ -243,6 +507,13 @@ def main():
     check_get_status_no_camera_mocked()
     check_capture_mocked()
     check_capture_timeout_mocked()
+    check_tether_check_new_capture()
+    check_tether_capture_no_duplicate_on_raw_settle()
+    check_tether_capture_returns_none_when_raw_still_pending()
+    check_tether_check_new_capture_pending_raw_resolves_without_ever_showing_jpeg()
+    check_tether_check_new_capture_case_insensitive()
+    check_tether_check_new_capture_multiple_pending_resolve_independently()
+    check_tether_check_new_capture_no_duplicate_when_lastcaptured_later_names_raw_directly()
     print("\n✅ ALL TETHER CHECKS PASSED")
 
 
