@@ -13,18 +13,31 @@ const views = {
   develop: document.getElementById("develop-view"),
   edit: document.getElementById("edit-view"),
   release: document.getElementById("release-view"),
+  tether: document.getElementById("tether-view"),
 };
 
 let onLibraryActivated = null;
+let onTetherActivated = null;
+let onTetherDeactivated = null;
 
 export function registerOnLibraryTabActivated(fn) {
   onLibraryActivated = fn;
 }
 
+// Tether status polling only matters while the user's actually looking at
+// the tab about to shoot - unlike Library, it doesn't need to run app-wide.
+export function registerOnTetherTabActivated(activateFn, deactivateFn) {
+  onTetherActivated = activateFn;
+  onTetherDeactivated = deactivateFn;
+}
+
 export function switchTab(name) {
+  const wasTether = document.querySelector('#tab-bar .tab-btn.active')?.dataset.tab === "tether";
   tabButtons.forEach(b => b.classList.toggle("active", b.dataset.tab === name));
   Object.entries(views).forEach(([key, view]) => view.classList.toggle("active", key === name));
   if (name === "library" && onLibraryActivated) onLibraryActivated();
+  if (name === "tether" && onTetherActivated) onTetherActivated();
+  if (wasTether && name !== "tether" && onTetherDeactivated) onTetherDeactivated();
 }
 
 tabButtons.forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));

@@ -347,6 +347,21 @@ class Handler(BaseHTTPRequestHandler):
                 session.reset()
                 self._send_json({"data_root": app_state.get_data_root()})
 
+            elif self.path == "/api/tether/status":
+                self._send_json(session.tether_status())
+
+            elif self.path == "/api/tether/set_property":
+                session.tether_set_property(body["name"], body["value"])
+                self._send_json({"ok": True})
+
+            elif self.path == "/api/tether/set_destination":
+                result = session.tether_set_destination(body["path"])
+                self._send_json(result)
+
+            elif self.path == "/api/tether/capture":
+                result = session.tether_capture()
+                self._send_json(result)
+
             elif self.path == "/api/metadata/update":
                 result = session.update_metadata(body["overrides"])
                 self._send_json(result)

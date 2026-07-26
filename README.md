@@ -108,6 +108,21 @@ setup.
   yet — that needs a segmentation model this app doesn't have.
 - **Applied edits history** — AI-command-derived edits, shown separately from
   slider adjustments, each removable individually.
+- **Composition grid** — press **g** to toggle a rule-of-thirds grid over
+  whichever photo preview you're looking at (Develop's canvas or the Tether
+  tab's live preview) — press again to hide it. `frontend/tabs/grid.js` is
+  built to take more grid types later without touching the toggle itself.
+- **Tether tab** — Lightroom-style live tethered capture for supported Canon
+  DSLRs (tested with the Canon 1500D), via
+  [digiCamControl](https://digicamcontrol.com/) — see "Tethered Shooting"
+  below. Shows the connected camera's live ISO/Aperture/Shutter Speed/White
+  Balance/Exposure Comp/Image Quality (RAW vs JPEG) as a strip of dropdowns,
+  a shutter-release button, and a large preview — zoomable/pannable exactly
+  like Develop's canvas (scroll to zoom, click the zoom % to reset, drag to
+  pan) — of whichever capture you're looking at. Clicking a shot in the
+  captures strip below just swaps the big preview; it never navigates away
+  on its own — hit the explicit **Edit in Develop** button when you actually
+  want to edit one.
 
 Edits are non-destructive and persisted automatically (no save button, except
 for Photo Info metadata edits): a single photo opened via Browse Photo gets a
@@ -117,18 +132,53 @@ Either way, the original source file — RAW especially — is never modified.
 Where that catalog and app state live is itself relocatable via **Change
 Metadata Location…** in the Develop toolbar.
 
+## Tethered Shooting (Canon, via digiCamControl)
+
+vibepic doesn't talk to camera hardware/SDKs directly — Canon tethering has
+no clean pip-installable path on Windows (gphoto2 needs a driver swap that
+fights Canon's own driver; Canon's official EDSDK requires registering for
+Canon's Developer Program yourself). Instead, vibepic drives
+[digiCamControl](https://digicamcontrol.com/) (free, open source, uses
+Canon's EDSDK internally) over its built-in remote-control web API:
+
+1. Install digiCamControl and connect your Canon 1500D (or other supported
+   Canon EOS body) over USB. **Open the digiCamControl GUI and leave it
+   running** — its command-line tool can't run at the same time (it
+   requires exclusive access to the camera), so the GUI has to be the one
+   holding the connection.
+2. In digiCamControl, go to **Settings → Webserver** and enable it (default
+   port `5513`). This is what lets vibepic talk to it.
+3. In vibepic's **Tether** tab, the connection banner should show
+   "Connected: `<camera serial>`" within a couple of seconds. If it doesn't,
+   double check step 2, or that nothing else is running on port 5513
+   (`VIBEPIC_TETHER_HOST` overrides the URL vibepic looks for it at).
+4. **Choose Destination Folder** — where captures get saved. This works
+   even before a camera is connected.
+5. Adjust ISO/Aperture/Shutter Speed/White Balance/Exposure Comp/Image
+   Quality from the strip of dropdowns (only properties your camera actually
+   reports get one — **Image Quality is what controls RAW vs JPEG**), then
+   hit the round **Capture** button — or the camera's own shutter button,
+   either works. The shot downloads straight to the destination folder and
+   shows up large in the preview. If your camera is set to shoot RAW+JPEG
+   together, vibepic automatically tracks the RAW (`.cr2`, etc.) file, not
+   the JPEG side-file — click **Edit in Develop** above the preview to open
+   it. Older shots stay in the captures strip below; clicking one just
+   brings it back into the big preview (never navigates away on its own).
+
 ## Project structure
 ```
 backend/engine/    - decode, ops, non-destructive edit stack, library scanning,
-                      combined edit catalog, EXIF metadata, AI command parsing
+                      combined edit catalog, EXIF metadata, AI command parsing,
+                      digiCamControl tethering client
 backend/api/        - session state + the stdlib HTTP server/API
 frontend/           - single-page GUI (vanilla HTML/CSS/JS, no build step)
 tests/              - test_pipeline.py (engine), test_server.py (API),
-                      test_ai_command.py (AI command parsing, no network calls)
+                      test_ai_command.py (AI command parsing, no network calls),
+                      test_tether.py (digiCamControl client, no network calls)
 run.py              - entry point
 requirements.txt    - pip dependencies (numpy, opencv-python-headless, rawpy,
-                      exifread, Pillow) - AI command parsing talks to Ollama
-                      over stdlib urllib, no extra dependency needed
+                      exifread, Pillow) - AI command parsing and tethering
+                      both talk out over stdlib urllib, no extra dependency needed
 ```
 
 ## Next up

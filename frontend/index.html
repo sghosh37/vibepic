@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="styles/develop.css" />
 <link rel="stylesheet" href="styles/edit.css" />
 <link rel="stylesheet" href="styles/release.css" />
+<link rel="stylesheet" href="styles/tether.css" />
 <script type="module" src="main.js"></script>
 </head>
 <body>
@@ -19,6 +20,7 @@
     <button class="tab-btn" data-tab="develop">Develop</button>
     <button class="tab-btn" data-tab="edit">Edit</button>
     <button class="tab-btn" data-tab="release">Release</button>
+    <button class="tab-btn" data-tab="tether">Tether</button>
   </div>
 </header>
 
@@ -56,6 +58,7 @@
       <div id="empty-state"><div class="big">◐</div>Browse a photo to start editing</div>
       <div id="zoom-viewport">
         <img id="preview-img" draggable="false" style="display:none" />
+        <svg id="grid-overlay" style="display:none"></svg>
         <svg id="mask-overlay">
           <polygon id="mask-polygon" points=""></polygon>
           <line id="mask-line" x1="0" y1="0" x2="0" y2="0" style="display:none"></line>
@@ -273,6 +276,37 @@
   </div>
   <div id="release-digital" class="placeholder">Advanced digital export options are coming soon.</div>
   <div id="release-physical" class="placeholder" style="display:none">Print-related settings are coming soon.</div>
+</div>
+
+<div id="tether-view" class="view">
+  <div class="view-toolbar">
+    <button class="primary" id="tether-choose-dest-btn">Choose Destination Folder</button>
+    <div id="tether-dest-label">No destination folder set</div>
+    <div class="toolbar-spacer"></div>
+    <div id="tether-status-banner" class="tether-status tether-status-unknown">Checking for digiCamControl…</div>
+  </div>
+  <div id="tether-control-bar">
+    <div id="tether-settings"></div>
+    <button id="tether-capture-btn" disabled>Capture</button>
+  </div>
+  <div id="tether-preview-area">
+    <div id="tether-preview-viewport">
+      <div id="tether-last-capture-wrap">
+        <div id="tether-last-capture-placeholder">Your next capture will appear here</div>
+      </div>
+      <svg id="tether-grid-overlay" style="display:none"></svg>
+    </div>
+    <div id="tether-zoom-controls" style="display:none">
+      <button id="tether-zoom-out-btn" title="Zoom out">−</button>
+      <span id="tether-zoom-level" title="Click to reset">100%</span>
+      <button id="tether-zoom-in-btn" title="Zoom in">+</button>
+    </div>
+    <button id="tether-open-develop-btn" style="display:none">Edit in Develop</button>
+  </div>
+  <div id="tether-captures-strip-wrap">
+    <div class="section-label">Recent Captures</div>
+    <div id="tether-captures-strip"><div class="tether-captures-empty">Nothing captured yet this session</div></div>
+  </div>
 </div>
 
 <div id="metadata-modal">

@@ -19,6 +19,7 @@ export const els = {
   emptyState: document.getElementById("empty-state"),
   canvasArea: document.getElementById("canvas-area"),
   zoomViewport: document.getElementById("zoom-viewport"),
+  gridOverlay: document.getElementById("grid-overlay"),
   maskOverlay: document.getElementById("mask-overlay"),
   maskPolygon: document.getElementById("mask-polygon"),
   maskLine: document.getElementById("mask-line"),

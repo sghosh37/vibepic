@@ -6,6 +6,7 @@ hidden global state, same style as ops.py.
 from __future__ import annotations
 import os
 import hashlib
+import time
 import cv2
 import numpy as np
 
@@ -37,6 +38,27 @@ def scan_folder(root: str) -> list[str]:
                 abs_path = os.path.join(dirpath, name)
                 found.append(os.path.relpath(abs_path, root))
     return sorted(found)
+
+
+def prefer_raw_sibling(folder: str, filename: str, wait_s: float = 1.5) -> str:
+    """When a camera captures RAW+JPEG together, a tethering tool's "last
+    captured file" report can name either half of the pair - prefer the RAW
+    file when its sibling exists, matching how the Library grid already
+    treats RAW as the canonical file for a shot (see IMAGE_EXTENSIONS above:
+    a JPEG next to its own RAW is the same shot twice, not a separate photo).
+    A short bounded wait covers the RAW sibling still being mid-transfer
+    when this is called."""
+    base, ext = os.path.splitext(filename)
+    if ext.lower() in RAW_EXTENSIONS:
+        return filename
+    deadline = time.monotonic() + wait_s
+    while True:
+        for raw_ext in RAW_EXTENSIONS:
+            if os.path.exists(os.path.join(folder, base + raw_ext)):
+                return base + raw_ext
+        if time.monotonic() >= deadline:
+            return filename
+        time.sleep(0.15)
 
 
 def thumbnail_bytes(abs_path: str, max_dim: int = 320) -> bytes:

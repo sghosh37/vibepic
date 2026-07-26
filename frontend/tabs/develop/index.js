@@ -7,6 +7,14 @@ import {
 } from "./masks/index.js";
 import { loadColorBands } from "./color-mixer.js";
 import { loadSkinRegions, resetSkinState } from "./skin.js";
+import { registerGridTarget, reprojectAllGrids } from "../grid.js";
+
+registerGridTarget({
+  getImg: () => els.previewImg,
+  getViewport: () => els.zoomViewport,
+  getOverlay: () => els.gridOverlay,
+  isReady: () => state.loaded,
+});
 
 // Side-effect imports: these panels have nothing develop/index.js calls
 // directly, but importing them is what runs their own top-level
@@ -43,6 +51,7 @@ function applyZoomTransform() {
   els.zoomLevelLabel.textContent = Math.round(zoomLevel * 100) + "%";
   els.zoomViewport.classList.toggle("zoomed-in", zoomLevel > 1);
   reprojectActiveMaskBorder(); // keep the active mask border glued to the image through zoom/pan
+  reprojectAllGrids(); // keep the composition-guide grid glued to the image through zoom/pan
 }
 
 function resetZoom() {
@@ -88,6 +97,7 @@ window.addEventListener("keydown", (e) => {
     els.canvasArea.requestFullscreen().catch(() => {});
   }
 });
+
 
 els.zoomViewport.addEventListener("wheel", (e) => {
   if (els.previewImg.style.display === "none") return;

@@ -19,7 +19,7 @@ import numpy as np
 
 from backend.engine.decoder import load_image, is_raw, resize_to_fit, resize_to_fill, save_image
 from backend.engine.edit_stack import EditStack, EditOp
-from backend.engine import library, catalog
+from backend.engine import library, catalog, tether
 from backend.api import app_state
 
 PREVIEW_MAX_DIM = 1400
@@ -128,6 +128,8 @@ class Session:
         self._skin_masks: dict[str, np.ndarray] = {}
         self._history: list[dict] = []
         self._history_index: int = -1
+        self.tether_destination_folder: str | None = None
+        self._tether_captures: list[dict] = []  # session-only, newest last
         self._lock = threading.Lock()
 
     def reset(self) -> None:
@@ -142,6 +144,8 @@ class Session:
         self._pending_ai_ops = None
         self._skin_regions = None
         self._skin_masks = {}
+        self.tether_destination_folder = None
+        self._tether_captures = []
         self._reset_history()
 
     def _invalidate_skin_regions(self) -> None:
@@ -251,6 +255,54 @@ class Session:
         if self.library_root is None:
             raise RuntimeError("No library folder loaded")
         return library.export_library(self.library_root, out_root, catalog=self._catalog)
+
+    # ---- tether (Lightroom-style live capture via digiCamControl) ----
+    def tether_status(self) -> dict:
+        return tether.get_status()
+
+    def tether_set_property(self, name: str, value: str) -> None:
+        tether.set_property(name, value)
+
+    def tether_set_destination(self, path: str) -> dict:
+        # Purely local - has to work even before digiCamControl/the camera is
+        # connected. The actual folder is pushed to digiCamControl at
+        # capture time instead (see tether.capture).
+        if not os.path.isdir(path):
+            raise ValueError(f"Not a folder: {path}")
+        self.tether_destination_folder = os.path.normpath(path)
+        return {"tether_destination_folder": self.tether_destination_folder}
+
+    def tether_capture(self) -> dict:
+        if self.tether_destination_folder is None:
+            raise RuntimeError("No tether destination folder set")
+        result = tether.capture(self.tether_destination_folder)
+        if result["status"] != "ok":
+            return result
+
+        filename = library.prefer_raw_sibling(self.tether_destination_folder, result["filename"])
+        abs_path = os.path.join(self.tether_destination_folder, filename)
+        # The RAW sibling can pass the exists() check in prefer_raw_sibling
+        # while still mid-transfer (a 25-30MB CR2 doesn't land instantly) -
+        # a single immediate thumbnail attempt can hit a truncated file and
+        # fail, permanently showing no preview for that capture even though
+        # the file finishes writing a moment later. Retry briefly instead of
+        # giving up on the first failure.
+        thumb_b64 = None
+        deadline = time.monotonic() + 3.0
+        while True:
+            try:
+                thumb_b64 = library.get_cached_thumbnail_b64(self.tether_destination_folder, filename, max_dim=1600)
+                break
+            except Exception:
+                if time.monotonic() >= deadline:
+                    break  # thumbnailing is a nicety - a capture that still can't be previewed is still real
+                time.sleep(0.3)
+        capture = {
+            "filename": filename, "abs_path": abs_path,
+            "thumb_b64": thumb_b64, "timestamp": time.time(),
+        }
+        self._tether_captures.append(capture)
+        return {"status": "ok", "capture": capture}
 
     def _require_loaded(self):
         if self.stack is None or self._decoded_full is None:

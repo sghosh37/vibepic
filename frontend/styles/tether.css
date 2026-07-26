@@ -1,0 +1,91 @@
+  .tether-status {
+    padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600;
+  }
+  .tether-status-unknown { background: var(--bg-elevated); color: var(--text-secondary); }
+  .tether-status-ok { background: rgba(60, 140, 60, 0.12); color: #2e7d32; }
+  .tether-status-no-camera { background: var(--bg-elevated); color: var(--text-secondary); }
+  .tether-status-error { background: rgba(122, 31, 31, 0.08); color: var(--danger); }
+
+  /* A horizontal control bar (settings + shutter button together), Lightroom
+     tether-bar style, sitting above the preview rather than off to the side -
+     keeping the preview itself full-width/full-height instead of squeezed
+     into a narrow side panel. */
+  #tether-control-bar {
+    display: flex; align-items: center; justify-content: center; gap: 20px;
+    padding: 10px 18px; border-bottom: 1px solid var(--border); background: var(--bg-panel); flex-shrink: 0;
+  }
+  #tether-settings { display: flex; flex-wrap: wrap; gap: 16px; }
+  .tether-setting-row { display: flex; flex-direction: column; gap: 4px; min-width: 100px; }
+  .tether-setting-row label {
+    font-size: 9px; letter-spacing: 0.06em; color: var(--text-dim); text-transform: uppercase;
+  }
+  .tether-setting-row select {
+    background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 4px;
+    color: var(--text-primary); padding: 6px 8px; font-size: 12.5px; font-family: var(--font-ui);
+  }
+
+  #tether-capture-btn {
+    width: 68px; height: 68px; border-radius: 50%; flex-shrink: 0; padding: 0;
+    background: var(--accent); color: #fff; border: 3px solid var(--bg-elevated);
+    font-size: 11px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+  }
+  #tether-capture-btn:hover:not(:disabled) { filter: brightness(1.08); }
+  #tether-capture-btn:disabled { background: var(--bg-elevated); color: var(--text-dim); border-color: var(--border); box-shadow: none; }
+
+  /* Fills essentially all remaining space, same idea as #canvas-area in the
+     Develop tab - the image itself stays proportional (object-fit: contain)
+     but the box around it uses the full area rather than a small fixed box. */
+  #tether-preview-area {
+    position: relative; flex: 1; min-height: 0; background: #111; overflow: hidden;
+  }
+  #tether-preview-viewport {
+    width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; cursor: grab; position: relative;
+  }
+  #tether-grid-overlay {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2;
+  }
+  #tether-preview-viewport.panning { cursor: grabbing; }
+  #tether-last-capture-wrap { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+  #tether-last-capture-wrap img {
+    width: 100%; height: 100%; object-fit: contain; display: block;
+    transform-origin: center center; user-select: none; -webkit-user-drag: none;
+  }
+  #tether-last-capture-placeholder { color: #777; font-size: 13px; text-align: center; padding: 0 20px; }
+
+  #tether-zoom-controls {
+    position: absolute; bottom: 16px; right: 16px; z-index: 2;
+    display: flex; align-items: center; gap: 4px;
+    background: var(--bg-panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px; box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+  }
+  #tether-zoom-controls button { padding: 5px 10px; font-size: 13px; }
+  #tether-zoom-level {
+    font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary);
+    min-width: 44px; text-align: center; cursor: pointer;
+  }
+  #tether-zoom-level:hover { color: var(--text-primary); }
+
+  #tether-open-develop-btn {
+    position: absolute; top: 16px; right: 16px; z-index: 2; box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+  }
+
+  #tether-captures-strip-wrap {
+    flex-shrink: 0; padding: 12px 18px; border-top: 1px solid var(--border); background: var(--bg-panel);
+    max-height: 140px; overflow-y: auto;
+  }
+  #tether-captures-strip { display: flex; flex-wrap: wrap; gap: 10px; }
+  .tether-captures-empty { color: var(--text-dim); font-size: 12px; }
+  .tether-capture-cell {
+    width: 90px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 4px;
+    overflow: hidden; cursor: pointer;
+  }
+  .tether-capture-cell:hover { border-color: var(--accent-dim); }
+  .tether-capture-cell .thumb-img-wrap {
+    height: 64px; background: var(--bg-elevated); display: flex; align-items: center; justify-content: center;
+  }
+  .tether-capture-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tether-capture-cell .name {
+    font-size: 10px; font-family: var(--font-mono); color: var(--text-secondary); padding: 4px 6px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
