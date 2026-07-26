@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Main-panel Color Mixer: detected once per photo (see the call sites of
 // loadColorBands - library.js's open-photo handler, bootstrap.js's restore,
 // and develop/index.js's Browse Photo handler), not re-run on every edit, so

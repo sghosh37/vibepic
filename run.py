@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Start the photo editor. Run this from the project root:
     python run.py    (or `py run.py` on Windows if that's your launcher)

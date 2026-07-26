@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 export const API = "";
 
 export async function post(path, body) {

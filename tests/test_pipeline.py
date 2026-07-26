@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Validates the engine end-to-end without needing a real RAW file:
 generates a synthetic test image, runs it through the standard-format

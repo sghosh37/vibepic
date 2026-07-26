@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { post } from "../core/api.js";
 import { escapeHtml } from "../core/utils.js";
 import { registerOnLibraryTabActivated, switchTab } from "../core/tabs.js";

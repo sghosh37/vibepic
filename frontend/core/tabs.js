@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Generic 4-way tab switcher (Library / Develop / Edit / Release) - stays
 // tab-agnostic on purpose so it never needs to import from tabs/*. The one
 // tab-specific behavior (re-observing thumbnail cells when Library becomes

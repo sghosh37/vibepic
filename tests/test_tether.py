@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Validates the digiCamControl tethering client (backend/engine/tether.py)
 without any network calls or real hardware - same approach as

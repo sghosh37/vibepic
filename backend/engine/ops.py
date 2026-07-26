@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Core edit operations. Each op is a pure function: (image, params) -> image.
 Images are float32 numpy arrays in RGB, range [0, 1], shape (H, W, 3).

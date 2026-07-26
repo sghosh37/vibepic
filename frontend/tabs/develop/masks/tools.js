@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Shared mask-tool arbitration: which shape's toolbar button is currently
 // armed (at most one at a time), and the drag-gesture dispatch for
 // press-drag-release shapes (Linear Gradient, Radial now; Brush in a later

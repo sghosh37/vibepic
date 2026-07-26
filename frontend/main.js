@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Entry point - loaded via <script type="module" src="main.js"> in
 // index.html's <head>. Module scripts defer until after HTML parsing
 // regardless of placement, so the various top-level document.getElementById

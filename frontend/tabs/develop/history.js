@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // AI ops log (a live, filtered list of currently-active AI-command and
 // masked ops with permanent per-entry delete - NOT a time-travel history)
 // and Edit History (a true undo/redo timeline). Kept in the same file since

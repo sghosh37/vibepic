@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // The Develop tab's shared state, DOM-ref registry, and mutation-response
 // handlers. Every Develop panel module imports ONLY from this file (never
 // from another panel, never from index.js) - panels register their own

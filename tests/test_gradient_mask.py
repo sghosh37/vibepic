@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Validates the Linear Gradient mask shape: _linear_gradient_mask fades
 correctly from point1 (0) to point2 (1) with correct clipping beyond either

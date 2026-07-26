@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Image decoding. RAW formats (.ARW, .CR2, .CR3, .NEF, .DNG, ...) go through
 rawpy/libraw. Standard formats (.jpg, .png, .tiff) go through OpenCV.

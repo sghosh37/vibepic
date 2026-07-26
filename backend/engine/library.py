@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Library folder scanning, thumbnail generation (with an on-disk cache), and
 bulk folder export. Pure functions taking explicit paths as arguments - no

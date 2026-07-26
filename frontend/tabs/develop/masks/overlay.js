@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Shared SVG mask-overlay management: the #mask-overlay's child elements
 // (polygon, line+circles, ellipse, and later per-stroke polylines) show
 // either (a) a live in-progress preview while a shape is being drawn, or

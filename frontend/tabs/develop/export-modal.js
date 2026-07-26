@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { els } from "./state.js";
 import { API, post } from "../../core/api.js";
 

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Composition-guide grid overlay, shared across every tab with a photo
 // preview (Develop's canvas, Tether's capture preview) - a single "g"
 // keypress and a single on/off state drive whichever preview is currently

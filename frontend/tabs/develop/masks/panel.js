@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Generalized per-op-id panel for every mask shape (Lasso, Linear Gradient,
 // Radial now; Brush in a later phase). Each drawn mask is its own independent,
 // removable op (not a singleton slider) - reuses /api/op/add (creation,

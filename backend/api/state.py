@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Single-image editing session, held in memory. This is a personal local tool,
 not a multi-user server, so a module-level singleton is the right amount of

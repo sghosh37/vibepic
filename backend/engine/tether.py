@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Lightroom-style tethered capture, via digiCamControl (https://digicamcontrol.com/)
 running on the same machine with its camera and web server connected. vibepic

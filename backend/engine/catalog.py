@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Combined per-library edit catalog: one JSON file holding every photo's edit
 ops + metadata overrides for a given library root, keyed by path relative to

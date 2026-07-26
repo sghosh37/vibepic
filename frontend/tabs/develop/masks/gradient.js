@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Linear Gradient: drag a line across the photo. The adjustment fades
 // smoothly from none at the drag's start point to full strength at its end
 // point - drag length is the fade distance (short drag = sharp edge, long

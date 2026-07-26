@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Entry point for the Masks family (Lasso, Linear Gradient, Radial now;
 // Brush in a later phase). Importing this file is what runs each shape
 // module's own top-level registration calls (registerMaskBorderRenderer,

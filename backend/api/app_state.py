@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Tiny persisted app-wide preferences (last library folder, last-opened image),
 separate from Session (which is the single-*image* editing session).

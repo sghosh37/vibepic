@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 The EditStack is the heart of non-destructive editing: an ordered list of
 operations that gets replayed on top of the original decoded image every

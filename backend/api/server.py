@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Local web server for the editor GUI. Uses only the Python standard library
 (http.server) - no FastAPI/Flask/uvicorn needed, keeping the tool lightweight

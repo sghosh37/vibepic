@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Validates the new export-dialog backend pieces: resize_to_fit's fit-within/
 never-upscale behavior, and that a 16-bit TIFF export actually writes real

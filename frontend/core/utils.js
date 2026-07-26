@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 export function updateTrackFill(input) {
   const min = parseFloat(input.min), max = parseFloat(input.max), val = parseFloat(input.value);
   const zeroPct = (0 - min) / (max - min) * 100;

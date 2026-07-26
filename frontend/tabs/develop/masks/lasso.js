@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Lasso: freehand selection mode (like Photoshop's lasso tool). Click-to-
 // start / click-to-end - no need to hold the mouse button down while
 // tracing, you just move the mouse freely between the two clicks. This is

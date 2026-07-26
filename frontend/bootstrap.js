@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // App-level bootstrap: restoring the last photo/library on startup, and
 // resetting everything after the metadata-location (data root) changes.
 // Deliberately NOT under core/ - core/ stays tab-agnostic, but this module

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Lightroom-style tethered capture: shows the connected camera's live
 // settings (via digiCamControl's remote-control web API - see
 // backend/engine/tether.py for the protocol details), lets you change them

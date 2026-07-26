@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Validates AI command parsing without any network calls: the tool-schema
 shape, the not_connected path (relies on no local Ollama server being

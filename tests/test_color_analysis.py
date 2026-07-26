@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Regression: Color Mixer's band detection ran on the unedited RAW source,
 which still carries the camera's as-shot white balance. A strong,

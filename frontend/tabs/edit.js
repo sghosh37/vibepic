@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Edit tab: multi-image juxtaposition, cutting, and opacity blending.
 // Deliberately just a placeholder for now - the layer-stack compositing data
 // model this needs is a genuinely different shape from the single-source

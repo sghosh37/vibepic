@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Validates the lasso-based "Local Adjustments" feature: _feathered_polygon_mask
 produces a soft (not hard-edged) mask matching a freehand polygon's footprint,

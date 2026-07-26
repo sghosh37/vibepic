@@ -185,3 +185,19 @@ requirements.txt    - pip dependencies (numpy, opencv-python-headless, rawpy,
 Object-aware recoloring ("make the window glass green") — needs a
 segmentation step this app doesn't have yet, to produce the mask
 `recolor_masked` (see `backend/engine/ops.py`) expects.
+
+## License
+
+vibepic is licensed under the GNU General Public License v3.0 — see
+[LICENSE](LICENSE) for the full text.
+
+Copyright (C) 2026 Suman Ghosh
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, version 3 of the License.
+
+This program is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
+Public License for more details.

@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Natural-language edit command parsing via a local Ollama LLM. Translates a
 plain-English request (e.g. "make the yellow pop", "brighter and a bit

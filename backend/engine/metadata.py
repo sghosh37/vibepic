@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 EXIF metadata: view all tags, edit a small allowed subset. Non-destructive like
 everything else in this app - overrides are stored alongside a photo's other

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Radial/Elliptical: drag a corner-to-corner bounding box across the photo
 // (like an OS file-selection marquee) - an ellipse is inscribed within it,
 // axis-aligned, no rotation. Genuine press-drag-release painting, like

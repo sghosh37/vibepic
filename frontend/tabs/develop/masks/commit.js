@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Suman Ghosh
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Shared "finish drawing, save the op" step for every mask shape - each
 // shape module calls this once it has valid shape params (after its own
 // degenerate-gesture guard has passed), keeping the add_op/applyState/

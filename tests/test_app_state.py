@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Validates the Recent Folders list persistence: add_recent_library's dedupe/
 cap/ordering behavior, and remove_recent_library (new - lets the UI drop a

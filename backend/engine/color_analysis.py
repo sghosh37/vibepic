@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Detect which of the 8 standard named hue bands are meaningfully present in a
 photo, so the Color Mixer UI only offers sliders for colors actually worth

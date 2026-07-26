@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Suman Ghosh
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Validates the Radial/Elliptical mask shape: _feathered_radial_mask produces
 a soft (not hard-edged) ellipse matching the given center/radii, invert
