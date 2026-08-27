@@ -112,10 +112,24 @@ def main():
         assert r["status"] == "not_connected"
         print(f"    OK - message: \"{r['message']}\"")
 
-        print("[9] Exporting full-res render ...")
+        def wait_for_export(start_body):
+            r = call("POST", "/api/export/start", start_body)
+            assert r["status"] == "started"
+            deadline = time.monotonic() + 10
+            job = None
+            while time.monotonic() < deadline:
+                job = call("POST", "/api/export/progress")["job"]
+                assert job is not None
+                if job["status"] != "running":
+                    break
+                time.sleep(0.05)
+            return job
+
+        print("[9] Exporting full-res render (async job + progress poll) ...")
         export_path = os.path.join(TEST_DIR, "server_test_exported.jpg")
-        r = call("POST", "/api/export", {"path": export_path})
-        assert r["status"] == "ok" and os.path.exists(export_path)
+        job = wait_for_export({"path": export_path})
+        assert job["status"] == "done" and os.path.exists(export_path)
+        assert job["done"] == 100 and job["total"] == 100
         print(f"    OK - exported to {export_path}, size={os.path.getsize(export_path)} bytes")
 
         print("[10] Checking GET /api/export/dimensions ...")
@@ -123,10 +137,10 @@ def main():
         assert r == {"width": 400, "height": 300}, f"expected native test-image dims, got {r}"
         print(f"    OK - {r}")
 
-        print("[11] Exporting with bit_depth=16/target_size via /api/export ...")
+        print("[11] Exporting with bit_depth=16/target_size via /api/export/start ...")
         export_tiff_path = os.path.join(TEST_DIR, "server_test_exported.tiff")
-        r = call("POST", "/api/export", {"path": export_tiff_path, "bit_depth": 16, "target_size": [200, 200]})
-        assert r["status"] == "ok" and os.path.exists(export_tiff_path)
+        job = wait_for_export({"path": export_tiff_path, "bit_depth": 16, "target_size": [200, 200]})
+        assert job["status"] == "done" and os.path.exists(export_tiff_path)
         print(f"    OK - exported to {export_tiff_path}, size={os.path.getsize(export_tiff_path)} bytes")
 
         print("\n✅ ALL SERVER CHECKS PASSED")

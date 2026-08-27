@@ -105,6 +105,33 @@ FIELD_LABELS["radial_adjust"] = {**_MASK_TONE_FIELD_LABELS, "invert": "Invert"}
 MAX_HISTORY_ENTRIES = 200
 
 
+def _job_with_eta(job: dict) -> dict:
+    """Adds an estimated remaining time (seconds) to a running progress job -
+    strips the internal-only bookkeeping keys (never meaningful outside this
+    process) regardless.
+
+    Deliberately NOT "elapsed_since_start * (1-fraction)/fraction": that
+    formula extrapolates from the AVERAGE rate since the job began, which
+    grows without bound for as long as `done` sits unchanged on one
+    long-running step (e.g. a single-photo export's Rendering stage can be
+    the bulk of the total time, with only two checkpoints either side of
+    it) - wall-clock time keeps advancing while the fraction stays fixed, so
+    the "remaining time" figure visibly climbs even though nothing is wrong.
+    Only jobs tracking a per-item exponential moving average (see
+    export_library_start's progress_cb - many small, similarly-sized steps)
+    get a real estimate; anything else (too few/too uneven steps to average
+    meaningfully) gets remaining_s=None rather than a misleading number."""
+    result = dict(job)
+    result.pop("started_at", None)
+    result.pop("_last_update_at", None)
+    avg_item_s = result.pop("_avg_item_s", None)
+    if result["status"] == "running" and avg_item_s is not None:
+        result["remaining_s"] = round(avg_item_s * (result["total"] - result["done"]), 1)
+    else:
+        result["remaining_s"] = None
+    return result
+
+
 def _changed_field_label(old_params: dict, new_params: dict, field_map: dict, base_label: str) -> str:
     """Diffs old vs new params (restricted to field_map's keys) and names the
     single field that changed, e.g. "Transform: Rotate" - falls back to the
@@ -143,6 +170,11 @@ class Session:
         # here until its RAW sibling actually exists - only then does it
         # become a real, single strip entry, named for the RAW file.
         self._tether_pending_raw_filenames: list[str] = []
+        # A full-resolution RAW decode+save per photo can take seconds, so a
+        # library export runs on a background thread; this is the pollable
+        # progress state for it (see export_library_start/_progress below).
+        self._library_export_job: dict | None = None
+        self._export_job: dict | None = None  # same idea, single-photo export (see export_start below)
         self._lock = threading.Lock()
 
     def reset(self) -> None:
@@ -162,6 +194,8 @@ class Session:
         self._tether_last_seen_captured = None
         self._tether_capture_in_progress = False
         self._tether_pending_raw_filenames = []
+        self._library_export_job = None
+        self._export_job = None
         self._reset_history()
 
     def _invalidate_skin_regions(self) -> None:
@@ -267,10 +301,56 @@ class Session:
         app_state.save_app_state(last_image=abs_path)
         return self.state_response()
 
-    def export_library(self, out_root: str) -> dict:
+    def export_library_start(self, out_root: str) -> dict:
+        """Kicks off a library export on a background thread and returns
+        immediately - a full-resolution RAW decode+save per photo can take
+        seconds, so blocking the request until every photo finishes (the old
+        behavior) left the UI with no way to show real progress. Poll
+        export_library_progress() for status."""
         if self.library_root is None:
             raise RuntimeError("No library folder loaded")
-        return library.export_library(self.library_root, out_root, catalog=self._catalog)
+        if self._library_export_job is not None and self._library_export_job["status"] == "running":
+            raise RuntimeError("A library export is already in progress")
+
+        rel_paths = library.scan_folder(self.library_root)
+        self._library_export_job = {
+            "status": "running", "total": len(rel_paths), "done": 0, "current": None,
+            "exported": [], "failed": [], "started_at": time.monotonic(),
+        }
+        library_root, out_dir, catalog_snapshot = self.library_root, out_root, self._catalog
+
+        def progress_cb(done, total, rel_path):
+            with self._lock:
+                job = self._library_export_job
+                now = time.monotonic()
+                # Exponential moving average of per-photo duration, not a
+                # cumulative since-the-start average - so one unusually slow
+                # RAW doesn't drag the ETA around for the rest of the export,
+                # and the estimate tracks recent (not historical) speed.
+                prev_update_at = job.get("_last_update_at", job["started_at"])
+                item_s = max(now - prev_update_at, 0.01)
+                prev_avg = job.get("_avg_item_s")
+                avg_item_s = item_s if prev_avg is None else (0.3 * item_s + 0.7 * prev_avg)
+                job.update(done=done, current=rel_path, _last_update_at=now, _avg_item_s=avg_item_s)
+
+        def run():
+            try:
+                result = library.export_library(library_root, out_dir, catalog=catalog_snapshot,
+                                                  progress_cb=progress_cb)
+                with self._lock:
+                    self._library_export_job.update(status="done", current=None, **result)
+            except Exception as e:
+                with self._lock:
+                    self._library_export_job.update(status="error", message=str(e))
+
+        threading.Thread(target=run, daemon=True).start()
+        return {"status": "started", "total": len(rel_paths)}
+
+    def export_library_progress(self) -> dict | None:
+        with self._lock:
+            if self._library_export_job is None:
+                return None
+            return _job_with_eta(self._library_export_job)
 
     # ---- tether (Lightroom-style live capture via digiCamControl) ----
     def tether_status(self) -> dict:
@@ -735,18 +815,29 @@ class Session:
     def export(self, out_path: str, bit_depth: int = 8,
                target_size: tuple[int, int] | None = None,
                target_mode: str = "fit",
-               metadata_overrides: dict | None = None) -> None:
+               metadata_overrides: dict | None = None,
+               progress_cb=None) -> None:
+        """progress_cb(pct, stage): optional - export_start below is what
+        turns this into pollable job state; kept as a plain callback here so
+        this method stays directly callable/testable synchronously (as every
+        existing caller does) without needing to know about jobs/threads."""
         self._require_loaded()
         # Fresh full-quality decode from disk - never reuse the fast/half_size
         # decode cached in _decoded_full, which is preview-resolution only.
         if self._has_skin_tone_ops():
             self._ensure_skin_regions()
+        if progress_cb:
+            progress_cb(10, "Rendering")
         rendered = self.stack.render()
+        if progress_cb:
+            progress_cb(70, "Resizing" if target_size else "Saving")
         if target_size is not None:
             if target_mode == "fill":
                 rendered = resize_to_fill(rendered, *target_size)
             else:
                 rendered = resize_to_fit(rendered, *target_size)
+            if progress_cb:
+                progress_cb(90, "Saving")
         from backend.engine import metadata
         export_metadata = dict(self.stack.metadata_overrides)
         if metadata_overrides:
@@ -755,6 +846,50 @@ class Session:
                 if k in metadata.EDITABLE_FIELDS and isinstance(v, str)
             })
         save_image(rendered, out_path, exif_overrides=export_metadata, bit_depth=bit_depth)
+
+    def export_start(self, out_path: str, bit_depth: int = 8,
+                      target_size: tuple[int, int] | None = None,
+                      target_mode: str = "fit",
+                      metadata_overrides: dict | None = None) -> dict:
+        """Kicks off a single-photo export on a background thread and
+        returns immediately, mirroring export_library_start - a
+        full-resolution RAW decode can take several seconds, and this
+        reports real stage-by-stage progress instead of blocking with no
+        feedback. Only 3-4 uneven-length stages exist (Rendering alone can
+        be nearly the whole duration), too few/too uneven to average into a
+        meaningful ETA - unlike the library export, no "started_at" is
+        tracked here, so _job_with_eta always reports remaining_s=None
+        rather than a number that would just be misleading. Poll
+        export_progress() for status."""
+        self._require_loaded()
+        if self._export_job is not None and self._export_job["status"] == "running":
+            raise RuntimeError("An export is already in progress")
+
+        self._export_job = {"status": "running", "total": 100, "done": 0, "current": "Preparing"}
+
+        def set_progress(pct, stage):
+            with self._lock:
+                self._export_job.update(done=pct, current=stage)
+
+        def run():
+            try:
+                self.export(out_path, bit_depth=bit_depth, target_size=target_size,
+                            target_mode=target_mode, metadata_overrides=metadata_overrides,
+                            progress_cb=set_progress)
+                with self._lock:
+                    self._export_job.update(status="done", done=100, current=None, path=out_path)
+            except Exception as e:
+                with self._lock:
+                    self._export_job.update(status="error", message=str(e))
+
+        threading.Thread(target=run, daemon=True).start()
+        return {"status": "started"}
+
+    def export_progress(self) -> dict | None:
+        with self._lock:
+            if self._export_job is None:
+                return None
+            return _job_with_eta(self._export_job)
 
     # ---- skin/lip regions ----
     def get_skin_regions(self) -> dict:

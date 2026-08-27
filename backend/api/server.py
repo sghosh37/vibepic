@@ -308,16 +308,19 @@ class Handler(BaseHTTPRequestHandler):
                 session.reject_ai_ops()
                 self._send_json({"status": "ok"})
 
-            elif self.path == "/api/export":
+            elif self.path == "/api/export/start":
                 target_size = tuple(body["target_size"]) if body.get("target_size") else None
-                session.export(
+                result = session.export_start(
                     body["path"],
                     bit_depth=body.get("bit_depth", 8),
                     target_size=target_size,
                     target_mode=body.get("target_mode", "fit"),
                     metadata_overrides=body.get("metadata_overrides"),
                 )
-                self._send_json({"status": "ok", "path": body["path"]})
+                self._send_json(result)
+
+            elif self.path == "/api/export/progress":
+                self._send_json({"job": session.export_progress()})
 
             elif self.path == "/api/browse_save":
                 path = open_native_save_dialog(body["default_ext"], body["initial_filename"])
@@ -341,9 +344,12 @@ class Handler(BaseHTTPRequestHandler):
                 result = session.open_from_library(body["rel_path"])
                 self._send_json(result)
 
-            elif self.path == "/api/library/export":
-                result = session.export_library(body["out_root"])
+            elif self.path == "/api/library/export/start":
+                result = session.export_library_start(body["out_root"])
                 self._send_json(result)
+
+            elif self.path == "/api/library/export/progress":
+                self._send_json({"job": session.export_library_progress()})
 
             elif self.path == "/api/settings/data_root":
                 app_state.set_data_root(body["path"])

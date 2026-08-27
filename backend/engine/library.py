@@ -156,16 +156,24 @@ def _output_relpath(rel_path: str) -> str:
     return rel_path + ".jpg"
 
 
-def export_library(library_root: str, out_root: str, catalog: dict | None = None) -> dict:
+def export_library(library_root: str, out_root: str, catalog: dict | None = None,
+                    progress_cb=None) -> dict:
     """catalog: the library's combined edit catalog (see catalog.py), if loaded.
     Library-opened photos persist their edits there, not to a sidecar - without
     this, bulk export would silently render stale/unedited versions of any photo
-    whose edits went through the Library tab rather than a standalone Browse."""
+    whose edits went through the Library tab rather than a standalone Browse.
+
+    progress_cb(done, total, rel_path): optional, called after each photo
+    (success or failure) - a full-resolution RAW decode+save per photo can take
+    seconds, so a library of any size is worth reporting progress for. Kept as
+    a plain callback rather than this function knowing anything about
+    threads/sessions/HTTP - state.py owns turning this into pollable state."""
     exported = []
     failed = []
     rel_paths = scan_folder(library_root)
+    total = len(rel_paths)
 
-    for rel_path in rel_paths:
+    for i, rel_path in enumerate(rel_paths):
         abs_path = os.path.join(library_root, rel_path)
         try:
             if catalog is not None and rel_path in catalog:
@@ -182,5 +190,7 @@ def export_library(library_root: str, out_root: str, catalog: dict | None = None
             exported.append(rel_path)
         except Exception as e:
             failed.append({"path": rel_path, "error": str(e)})
+        if progress_cb is not None:
+            progress_cb(i + 1, total, rel_path)
 
-    return {"exported": exported, "failed": failed, "total": len(rel_paths)}
+    return {"exported": exported, "failed": failed, "total": total}

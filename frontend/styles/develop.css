@@ -203,3 +203,32 @@
     padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;
     border-top: 1px solid var(--border);
   }
+  /* Real stage-by-stage percentage (see Session.export's progress_cb) - the
+     same fill-width style as the library batch export's bar, EXCEPT while
+     the Rendering stage is running: that single step can be nearly the
+     whole export's duration with no way to subdivide it further, so a
+     static bar sitting at 10% for many seconds just looks frozen. The
+     .indeterminate variant (toggled by export-modal.js off job.current)
+     swaps in a sweeping animation instead, honestly showing "still working,
+     unknown how long" rather than implying a stalled, granular progress. */
+  #export-progress-track {
+    flex: 1; align-self: center; height: 6px; border-radius: 3px;
+    background: var(--bg-elevated); overflow: hidden;
+  }
+  #export-progress-fill {
+    height: 100%; width: 0%; background: var(--accent); border-radius: 3px;
+    transition: width 0.15s ease-out;
+  }
+  #export-progress-track.indeterminate { position: relative; }
+  #export-progress-track.indeterminate #export-progress-fill {
+    position: absolute; top: 0; bottom: 0; width: 40%; border-radius: 3px;
+    transition: none; animation: export-progress-sweep 1.1s ease-in-out infinite;
+  }
+  @keyframes export-progress-sweep {
+    0% { left: -40%; }
+    100% { left: 100%; }
+  }
+  #export-progress-label {
+    font-size: 11px; font-family: var(--font-mono); color: var(--text-secondary);
+    white-space: nowrap; align-self: center;
+  }

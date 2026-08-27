@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { post } from "../core/api.js";
+import { pollJob, formatEta } from "../core/job-poll.js";
 import { escapeHtml } from "../core/utils.js";
 import { registerOnLibraryTabActivated, switchTab } from "../core/tabs.js";
 import { state, els as developEls, applyState } from "./develop/state.js";
@@ -13,6 +14,9 @@ const els = {
   chooseFolderBtn: document.getElementById("choose-folder-btn"),
   refreshLibraryBtn: document.getElementById("refresh-library-btn"),
   exportLibraryBtn: document.getElementById("export-library-btn"),
+  exportProgress: document.getElementById("library-export-progress"),
+  exportProgressFill: document.getElementById("library-export-progress-fill"),
+  exportProgressLabel: document.getElementById("library-export-progress-label"),
   libraryPathLabel: document.getElementById("library-path-label"),
   libraryGrid: document.getElementById("library-grid"),
   recentLibrariesList: document.getElementById("recent-libraries-list"),
@@ -224,6 +228,14 @@ els.refreshLibraryBtn.addEventListener("click", async () => {
   if (currentLibraryRoot) await loadLibraryFolder(currentLibraryRoot);
 });
 
+function renderExportProgress(job) {
+  const pct = job.total > 0 ? Math.round((job.done / job.total) * 100) : 0;
+  els.exportProgressFill.style.width = pct + "%";
+  const eta = formatEta(job.remaining_s);
+  els.exportProgressLabel.textContent =
+    `${job.done} / ${job.total}` + (job.current ? ` — ${job.current}` : "") + (eta ? ` (${eta})` : "");
+}
+
 els.exportLibraryBtn.addEventListener("click", async () => {
   if (!currentLibraryRoot) return;
   try {
@@ -231,17 +243,24 @@ els.exportLibraryBtn.addEventListener("click", async () => {
     if (!outRoot) return;
     els.exportLibraryBtn.disabled = true;
     els.exportLibraryBtn.textContent = "Exporting…";
-    const result = await post("/api/library/export", { out_root: outRoot });
-    if (result.failed && result.failed.length > 0) {
-      console.log("Export failures:", result.failed);
+    els.exportProgress.style.display = "flex";
+    els.exportProgressFill.style.width = "0%";
+    els.exportProgressLabel.textContent = "";
+
+    await post("/api/library/export/start", { out_root: outRoot });
+    const job = await pollJob("/api/library/export/progress", renderExportProgress);
+
+    if (job.failed && job.failed.length > 0) {
+      console.log("Export failures:", job.failed);
     }
-    alert(`Exported ${result.exported.length} of ${result.total} photos to ${outRoot}` +
-          (result.failed.length ? `\n${result.failed.length} failed (see console for details)` : ""));
+    alert(`Exported ${job.exported.length} of ${job.total} photos to ${outRoot}` +
+          (job.failed.length ? `\n${job.failed.length} failed (see console for details)` : ""));
   } catch (e) {
     alert("Export failed: " + e.message);
   } finally {
     els.exportLibraryBtn.disabled = false;
     els.exportLibraryBtn.textContent = "Export All";
+    els.exportProgress.style.display = "none";
   }
 });
 

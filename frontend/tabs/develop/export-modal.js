@@ -3,6 +3,7 @@
 
 import { els } from "./state.js";
 import { API, post } from "../../core/api.js";
+import { pollJob } from "../../core/job-poll.js";
 
 const EXPORT_SIZE_PRESETS = [
   { label: "Instagram Square — 1:1, 1080 × 1080 px", w: 1080, h: 1080, mode: "fill" },
@@ -153,18 +154,38 @@ els.exportConfirmBtn.addEventListener("click", async () => {
   try {
     const { path } = await post("/api/browse_save", { default_ext: fmt.ext, initial_filename: initialFilename });
     if (!path) return;
-    await post("/api/export", {
+    els.exportProgressTrack.style.display = "block";
+    els.exportProgressTrack.classList.remove("indeterminate");
+    els.exportProgressFill.style.width = "0%";
+    els.exportProgressLabel.textContent = "";
+
+    await post("/api/export/start", {
       path,
       bit_depth: fmt.bitDepth,
       target_size: target.size,
       target_mode: target.mode,
       metadata_overrides: collectExportMetadata(),
     });
+    await pollJob("/api/export/progress", (job) => {
+      // Rendering alone can be nearly the whole export's duration with no
+      // way to subdivide it further - a static bar sitting at 10% for many
+      // seconds looks frozen, so show a sweeping animation instead of a
+      // number for just that one stage. No ETA here at all: with only 3-4
+      // uneven stages there's nothing meaningful to average (see
+      // Session.export_start's docstring) - job.remaining_s is always null
+      // for this job, so there's nothing to display regardless.
+      const rendering = job.current === "Rendering";
+      els.exportProgressTrack.classList.toggle("indeterminate", rendering);
+      if (!rendering) els.exportProgressFill.style.width = job.done + "%";
+      els.exportProgressLabel.textContent = job.current || "";
+    });
+
     closeExportModal();
     alert("Exported to " + path);
   } catch (e) {
     alert("Export failed: " + e.message);
   } finally {
     els.exportConfirmBtn.disabled = false;
+    els.exportProgressTrack.style.display = "none";
   }
 });

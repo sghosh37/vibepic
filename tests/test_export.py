@@ -13,12 +13,16 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.stdout.reconfigure(encoding="utf-8")  # some Windows consoles default to cp1252, which can't print ✅
 
+import time
+import threading
+
 import numpy as np
 import cv2
 from PIL import Image
 
 from backend.engine.decoder import save_image, resize_to_fit, resize_to_fill
-from backend.api.state import Session
+from backend.engine import library
+from backend.api.state import Session, _job_with_eta
 
 TEST_DIR = os.path.join(os.path.dirname(__file__), "output")
 os.makedirs(TEST_DIR, exist_ok=True)
@@ -166,6 +170,170 @@ def check_session_export_metadata_overrides():
     print("[11] Session.export() writes owner/copyright EXIF details on export")
 
 
+def check_export_library_start_and_progress_mocked():
+    # A full-resolution RAW decode+save per photo can take seconds, so
+    # export_library_start() must return immediately and run the actual
+    # work on a background thread - export_library_progress() is what a
+    # polling frontend uses to show a live N-of-total progress bar.
+    session = Session()
+    session.library_root = TEST_DIR
+    session._catalog = {}
+
+    orig_scan_folder = library.scan_folder
+    orig_export_library = library.export_library
+    library.scan_folder = lambda root: ["a.cr2", "b.cr2", "c.cr2"]
+
+    def fake_export_library(library_root, out_root, catalog=None, progress_cb=None):
+        for i, name in enumerate(["a.cr2", "b.cr2", "c.cr2"]):
+            time.sleep(0.05)  # simulated per-photo work - gives the poll a real chance to see "running"
+            if progress_cb:
+                progress_cb(i + 1, 3, name)
+        return {"exported": ["a.cr2", "b.cr2"], "failed": [{"path": "c.cr2", "error": "boom"}], "total": 3}
+
+    library.export_library = fake_export_library
+    try:
+        result = session.export_library_start("C:/out")
+        assert result == {"status": "started", "total": 3}
+
+        deadline = time.monotonic() + 3.0
+        seen_running = False
+        seen_remaining_s = None
+        progress = None
+        while time.monotonic() < deadline:
+            progress = session.export_library_progress()
+            assert progress is not None
+            if progress["status"] == "running":
+                seen_running = True
+                if progress["remaining_s"] is not None:
+                    seen_remaining_s = progress["remaining_s"]
+            else:
+                break
+            time.sleep(0.02)
+
+        assert seen_running, "progress must be observable as 'running' while the export is in flight"
+        assert seen_remaining_s is not None and seen_remaining_s >= 0, \
+            "an ETA must be reported once at least one photo has completed"
+        assert progress["status"] == "done"
+        assert progress["remaining_s"] is None, "a finished job has no remaining time"
+        assert progress["total"] == 3
+        assert progress["done"] == 3
+        assert progress["exported"] == ["a.cr2", "b.cr2"]
+        assert progress["failed"] == [{"path": "c.cr2", "error": "boom"}]
+        print("[12] Session.export_library_start/_progress: background export reports live progress, "
+              "then a final done state")
+    finally:
+        library.scan_folder = orig_scan_folder
+        library.export_library = orig_export_library
+
+
+def check_export_library_start_guards():
+    session = Session()
+    try:
+        session.export_library_start("C:/out")
+        assert False, "expected RuntimeError with no library loaded"
+    except RuntimeError as e:
+        assert "No library folder loaded" in str(e)
+
+    session.library_root = TEST_DIR
+    session._catalog = {}
+    orig_scan_folder = library.scan_folder
+    orig_export_library = library.export_library
+    started = threading.Event()
+    finish = threading.Event()
+    library.scan_folder = lambda root: ["a.cr2"]
+
+    def slow_export_library(library_root, out_root, catalog=None, progress_cb=None):
+        started.set()
+        finish.wait(timeout=3)
+        return {"exported": ["a.cr2"], "failed": [], "total": 1}
+
+    library.export_library = slow_export_library
+    try:
+        session.export_library_start("C:/out")
+        assert started.wait(timeout=2), "export thread should have started"
+        try:
+            session.export_library_start("C:/out2")
+            assert False, "expected RuntimeError - an export is already in progress"
+        except RuntimeError as e:
+            assert "already in progress" in str(e)
+    finally:
+        finish.set()
+        library.scan_folder = orig_scan_folder
+        library.export_library = orig_export_library
+    print("[13] Session.export_library_start: guards against no-library and overlapping exports")
+
+
+def check_job_with_eta():
+    # Real ETA jobs (library export) track a per-item exponential moving
+    # average (_avg_item_s), not a since-the-start average - the latter was
+    # the original design and was replaced (see _job_with_eta's docstring)
+    # because it visibly climbs for as long as `done` sits unchanged on one
+    # long step, which is exactly what a single-photo export's dominant
+    # Rendering stage does.
+    running_job = {
+        "status": "running", "total": 10, "done": 5,
+        "started_at": time.monotonic() - 5.0, "_last_update_at": time.monotonic() - 1.0, "_avg_item_s": 1.2,
+    }
+    result = _job_with_eta(running_job)
+    assert "started_at" not in result and "_last_update_at" not in result and "_avg_item_s" not in result, \
+        "internal bookkeeping keys must never reach the frontend"
+    assert result["remaining_s"] == round(1.2 * (10 - 5), 1), \
+        f"expected avg_item_s * remaining items, got {result['remaining_s']}"
+
+    # A job with no per-item average at all (e.g. the single-photo export -
+    # too few, too uneven stages to average meaningfully) always gets None,
+    # not a number extrapolated from something misleading.
+    no_avg_job = {"status": "running", "total": 100, "done": 10, "started_at": time.monotonic()}
+    assert _job_with_eta(no_avg_job)["remaining_s"] is None, \
+        "no per-item average tracked - must not fabricate an ETA"
+
+    done_job = {"status": "done", "total": 10, "done": 10, "_avg_item_s": 1.2}
+    assert _job_with_eta(done_job)["remaining_s"] is None, "a finished job has no remaining time"
+
+    print("[14] _job_with_eta: estimates remaining time from a per-item moving average when tracked, "
+          "otherwise reports no ETA rather than a misleading one")
+
+
+def check_export_start_and_progress():
+    src_path = os.path.join(TEST_DIR, "export_job_source.png")
+    make_test_image(src_path, w=400, h=300)
+    out_path = os.path.join(TEST_DIR, "export_job_result.jpg")
+    for p in (src_path + ".editstack.json", out_path):
+        if os.path.exists(p):
+            os.remove(p)
+
+    session = Session()
+    session.load(src_path)
+
+    result = session.export_start(out_path)
+    assert result == {"status": "started"}
+
+    deadline = time.monotonic() + 5.0
+    progress = None
+    while time.monotonic() < deadline:
+        progress = session.export_progress()
+        assert progress is not None
+        if progress["status"] != "running":
+            break
+        time.sleep(0.005)
+
+    assert progress["status"] == "done"
+    assert progress["done"] == 100 and progress["total"] == 100
+    assert os.path.exists(out_path)
+    print(f"[15] Session.export_start/_progress: background single-photo export completes and "
+          f"writes {out_path}")
+
+
+def check_export_start_guards():
+    session = Session()
+    try:
+        session.export_start("C:/out.jpg")
+        assert False, "expected RuntimeError with no photo loaded"
+    except RuntimeError:
+        pass
+    print("[16] Session.export_start: guards against exporting with no photo loaded")
+
+
 def main():
     check_resize_to_fit()
     check_16bit_tiff_export()
@@ -173,6 +341,11 @@ def main():
     check_session_export_dimensions_and_target_size()
     check_crop_export_dimensions()
     check_session_export_metadata_overrides()
+    check_export_library_start_and_progress_mocked()
+    check_export_library_start_guards()
+    check_job_with_eta()
+    check_export_start_and_progress()
+    check_export_start_guards()
     print("\n✅ ALL EXPORT CHECKS PASSED")
 
 

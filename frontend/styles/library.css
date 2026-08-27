@@ -1,6 +1,18 @@
 /* Copyright (C) 2026 Suman Ghosh
    SPDX-License-Identifier: GPL-3.0-only */
 
+  #library-export-progress { display: flex; align-items: center; gap: 8px; }
+  #library-export-progress-track {
+    width: 140px; height: 6px; border-radius: 3px; background: var(--bg-elevated); overflow: hidden;
+  }
+  #library-export-progress-fill {
+    height: 100%; width: 0%; background: var(--accent); border-radius: 3px;
+    transition: width 0.15s ease-out;
+  }
+  #library-export-progress-label {
+    font-size: 11px; font-family: var(--font-mono); color: var(--text-secondary); white-space: nowrap;
+  }
+
   #library-body { display: flex; flex: 1; min-height: 0; }
   #library-sidebar {
     width: 220px; flex-shrink: 0; border-right: 1px solid var(--border);
