@@ -29,6 +29,7 @@ import "./ai-command.js";
 import "./export-modal.js";
 import "./metadata-modal.js";
 import { syncClipOverlay } from "./histogram.js";
+import { syncBeforeOverlay } from "./compare.js";
 
 export function enableDevelopControls() {
   [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn, els.lassoToolBtn, els.gradientToolBtn, els.radialToolBtn].forEach(el => el.disabled = false);
@@ -57,6 +58,7 @@ function applyZoomTransform() {
   reprojectActiveMaskBorder(); // keep the active mask border glued to the image through zoom/pan
   reprojectAllGrids(); // keep the composition-guide grid glued to the image through zoom/pan
   syncClipOverlay(); // ...and the clipping-warning overlay
+  syncBeforeOverlay(); // ...and the hold-to-compare Before overlay
 }
 
 function resetZoom() {

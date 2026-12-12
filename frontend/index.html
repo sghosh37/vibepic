@@ -65,6 +65,8 @@
       <div id="zoom-viewport">
         <img id="preview-img" draggable="false" style="display:none" />
         <canvas id="clip-overlay" style="display:none"></canvas>
+        <img id="before-img" draggable="false" style="display:none" />
+        <div id="before-badge" style="display:none">BEFORE</div>
         <svg id="grid-overlay" style="display:none"></svg>
         <svg id="mask-overlay">
           <polygon id="mask-polygon" points=""></polygon>
@@ -75,6 +77,7 @@
         </svg>
       </div>
       <div id="zoom-controls" style="display:none">
+        <button id="before-btn" title="Hold to see the original, unedited photo (\)">Before</button>
         <button id="zoom-out-btn" title="Zoom out">−</button>
         <span id="zoom-level" title="Click to reset">100%</span>
         <button id="zoom-in-btn" title="Zoom in">+</button>

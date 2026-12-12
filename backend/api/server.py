@@ -227,6 +227,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"data_root": app_state.get_data_root()})
             elif self.path == "/api/metadata":
                 self._send_json(session.get_metadata_context())
+            elif self.path == "/api/preview/original":
+                self._send_json({"preview_b64": session.get_original_preview_b64()})
             elif self.path == "/api/color_bands":
                 self._send_json(session.get_color_bands())
             elif self.path == "/api/skin_regions":

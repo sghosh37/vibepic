@@ -253,3 +253,15 @@
   position: absolute; pointer-events: none; z-index: 2;
   transform-origin: center center; image-rendering: pixelated;
 }
+
+/* ---- hold-to-compare "Before" ---- */
+#before-img {
+  position: absolute; pointer-events: none; z-index: 4; max-width: none; max-height: none;
+  transform-origin: center center; box-shadow: 0 8px 40px rgba(0,0,0,0.15); border-radius: 2px;
+}
+#before-badge {
+  position: absolute; top: 14px; left: 14px; z-index: 5; pointer-events: none;
+  padding: 3px 9px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+  background: rgba(0,0,0,0.65); color: #fff; border-radius: 3px;
+}
+#before-btn.active { background: var(--accent); color: var(--bg-panel); }

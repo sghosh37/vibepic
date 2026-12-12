@@ -768,6 +768,19 @@ class Session:
             raise RuntimeError("Failed to encode preview")
         return base64.b64encode(buf.tobytes()).decode("ascii")
 
+    def get_original_preview_b64(self) -> str:
+        """The photo as decoded, with NO edits applied (every op skipped) - for the
+        Develop tab's hold-to-compare "Before" view. Cached per decoded image,
+        since it never changes until a different photo is loaded."""
+        self._require_loaded()
+        cache = getattr(self, "_original_preview_cache", None)
+        key = id(self._decoded_full)
+        if cache is not None and cache[0] == key:
+            return cache[1]
+        b64 = self.render_preview_b64(ops_override=[])
+        self._original_preview_cache = (key, b64)
+        return b64
+
     # ---- AI command proposals ----
     def propose_ai_ops(self, ops: list[dict], command: str) -> dict:
         self._require_loaded()
