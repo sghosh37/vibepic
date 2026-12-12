@@ -158,6 +158,63 @@ def sharpen(img: np.ndarray, amount: float) -> np.ndarray:
     return np.clip(img + (img - blurred) * (amount / 50.0), 0.0, 1.0)
 
 
+_DENOISE_GAMMA = 2.2
+_DENOISE_REF_PX = 6000.0   # long edge at which "Luminance 100" means full strength
+
+
+def denoise(img: np.ndarray, luminance: float = 0.0, color: float = 0.0) -> np.ndarray:
+    """Noise reduction. luminance / color: 0..100.
+
+    Works in a gamma-encoded copy of the image (noise is roughly uniform there,
+    unlike in linear light where it dominates the shadows), split into
+    luminance (Y) and two colour-difference channels (Cb = B-Y, Cr = R-Y):
+      - Luminance: non-local-means on Y. cv2's NLM only takes 8-bit, so we run it
+        on a quantised copy and add back only the *correction*
+        (denoised - quantised input) to the float Y - the image never gets
+        posterised by the 8-bit round trip.
+      - Color: Gaussian-smooths Cb/Cr, but only where luminance is flat - a strong
+        luminance edge keeps its own colour, so colours don't bleed across edges.
+    Strength is tied to resolution (a preview downscale averages noise away, so
+    the same slider must act proportionally weaker on a smaller image) so the
+    preview matches what the full-size export will look like. Runs first in the
+    stack (see EditStack.render) so later exposure/contrast don't amplify noise."""
+    luminance = float(luminance); color = float(color)
+    if luminance <= 0 and color <= 0:
+        return img
+    h, w = img.shape[:2]
+    long_side = float(max(h, w))
+    res_scale = min(1.0, max(0.25, long_side / _DENOISE_REF_PX))
+
+    g = np.power(np.clip(img.astype(np.float32), 0.0, 1.0), 1.0 / _DENOISE_GAMMA)
+    r, gr, b = g[..., 0], g[..., 1], g[..., 2]
+    y = 0.2126 * r + 0.7152 * gr + 0.0722 * b
+    cb = b - y
+    cr = r - y
+
+    if luminance > 0:
+        y8 = np.clip(np.rint(y * 255.0), 0, 255).astype(np.uint8)
+        strength = (luminance / 100.0) * 30.0 * res_scale   # NLM "h", in 8-bit levels
+        den = cv2.fastNlMeansDenoising(y8, None, max(0.5, strength), 5, 15)
+        y = np.clip(y + (den.astype(np.float32) - y8.astype(np.float32)) / 255.0, 0.0, 1.0)
+
+    if color > 0:
+        sigma = (color / 100.0) * 0.004 * long_side + 0.5
+        y_soft = cv2.GaussianBlur(y, (0, 0), max(1.0, sigma * 0.5))
+        edge = np.abs(y - y_soft)
+        keep_flat = np.clip(1.0 - edge / 0.06, 0.0, 1.0)     # 1 on flat areas, 0 on strong edges
+        cb_s = cv2.GaussianBlur(cb, (0, 0), sigma)
+        cr_s = cv2.GaussianBlur(cr, (0, 0), sigma)
+        cb = keep_flat * cb_s + (1.0 - keep_flat) * cb
+        cr = keep_flat * cr_s + (1.0 - keep_flat) * cr
+
+    r2 = y + cr
+    b2 = y + cb
+    g2 = (y - 0.2126 * r2 - 0.0722 * b2) / 0.7152
+    out = np.stack([r2, g2, b2], axis=-1)
+    return np.power(np.clip(out, 0.0, 1.0), _DENOISE_GAMMA).astype(np.float32)
+
+
+
 def _focus_mask(img: np.ndarray) -> np.ndarray:
     """Per-pixel estimate of local 'in-focus-ness', 0..1: high where the image
     already has fine, high-frequency detail (an in-focus subject), low where
@@ -550,6 +607,7 @@ OP_REGISTRY = {
     "skin_tone_adjust": skin_tone_adjust,
     "shadows_highlights": shadows_highlights,
     "sharpen": sharpen,
+    "denoise": denoise,
     "focus_sharpen": focus_sharpen,
     "transform": transform,
     "crop": crop,

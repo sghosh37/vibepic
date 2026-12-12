@@ -108,7 +108,10 @@ class EditStack:
                 import cv2
                 img = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
 
-        for op in self.ops:
+        # Noise reduction always runs first, whatever order the ops were added in:
+        # it must see the raw noise, before exposure/contrast amplify it and before
+        # crop/transform resample it. (sorted() is stable, so every other op keeps its order.)
+        for op in sorted(self.ops, key=lambda o: o.type != "denoise"):
             if not op.enabled:
                 continue
             fn = OP_REGISTRY.get(op.type)

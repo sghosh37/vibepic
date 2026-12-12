@@ -44,7 +44,7 @@ SKIN_TONE_DEFAULTS = {
 # one. See _is_singleton_op below for how the two are told apart.
 SINGLETON_OP_TYPES = {
     "exposure", "white_balance", "contrast", "saturation",
-    "shadows_highlights", "sharpen", "focus_sharpen", "transform", "crop",
+    "shadows_highlights", "sharpen", "focus_sharpen", "denoise", "transform", "crop",
 }
 
 
@@ -70,6 +70,7 @@ OP_DISPLAY_NAMES = {
     "shadows_highlights": "Shadows & Highlights",
     "sharpen": "Sharpen",
     "focus_sharpen": "Focus Sharpen",
+    "denoise": "Noise Reduction",
     "transform": "Transform",
     "crop": "Crop",
     "local_adjust": "Mask: Lasso",
@@ -80,6 +81,7 @@ OP_DISPLAY_NAMES = {
     "recolor_masked": "Recolor",
 }
 FIELD_LABELS = {
+    "denoise": {"luminance": "Luminance", "color": "Color"},
     "white_balance": {"temp_shift": "Temp", "tint_shift": "Tint"},
     "shadows_highlights": {"shadow_lift": "Shadows", "highlight_recovery": "Highlights"},
     "transform": {

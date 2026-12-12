@@ -153,6 +153,20 @@
           </div>
 
           <div class="section">
+            <div class="section-label">Noise Reduction</div>
+            <div class="slider-row" data-op="denoise" data-param="luminance" title="Smooths grain in brightness. Best judged zoomed in to 100%">
+              <label>Luminance</label>
+              <input type="range" min="0" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="0" max="100" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="denoise" data-param="color" title="Removes colour speckle (red/green/blue noise), keeping colours sharp at edges">
+              <label>Color</label>
+              <input type="range" min="0" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="0" max="100" step="1" value="0" disabled />
+            </div>
+          </div>
+
+          <div class="section">
             <div class="section-label">Color Mixer</div>
             <div id="color-mixer-body"><div class="color-bands-empty">Open a photo to detect its colors</div></div>
           </div>
