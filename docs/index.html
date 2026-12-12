@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>vibepic - an open photo editor</title>
+<meta name="description" content="vibepic is an open-source, non-destructive RAW and photo editor that runs on your own computer. Documentation, tutorials and full software design.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="topbar"><div class="in">
+  <a class="brand" href="index.html">vibe<span>pic</span></a>
+  <a class="nav" href="index.html" aria-current="page">About</a>
+  <a class="nav" href="tutorials.html">Tutorials</a>
+  <a class="nav" href="design.html">Software design</a>
+  <span class="sp"></span>
+  <a class="gh" href="https://github.com/sghosh37/vibepic">github.com/sghosh37/vibepic</a>
+</div></div>
+
+<div class="wrap single">
+<main>
+<header class="top">
+  <div class="eyebrow">Open source · GNU GPL v3</div>
+  <h1>vibepic</h1>
+  <p class="lede">A photo editor that stays on your computer. Open a RAW file, edit it with sliders, masks and colour tools, and keep your original untouched. The code is open, the design is documented in full, and this site says plainly what works and what does not.</p>
+  <div class="facts">
+    <span><b>Runs locally</b> no account, no upload</span>
+    <span><b>Non-destructive</b> edits are a recipe</span>
+    <span><b>No build step</b> Python + a web page</span>
+  </div>
+</header>
+
+<section style="padding-top:28px">
+<div class="grid2">
+  <div class="box"><h4>Tutorials</h4><p>Step by step: open a photo, edit light and colour, use masks, reduce noise, copy a look to other photos, export, and shoot tethered.</p><a class="more" href="tutorials.html">Read the tutorials →</a></div>
+  <div class="box"><h4>Software design</h4><p>How it is built: the edit stack, every operation and its maths, the HTTP API, where files go, and an honest list of limits.</p><a class="more" href="design.html">Read the design →</a></div>
+</div>
+</section>
+
+<section>
+<h2>What it is for</h2>
+<p>vibepic is for photographers who want an editor they can read, change and trust. It was built around one person's work (low-light, low-key photographs and tethered studio shooting), then opened up. Its aim is to be useful to photographers of any genre, which is why it focuses on the basics done reliably: non-destructive editing, a way to see clipping, quick before/after, reusable looks, and being honest about its own gaps.</p>
+</section>
+
+<section>
+<h2>What works today</h2>
+<div class="tbl"><table>
+<tr><th>Feature</th><th>Status</th><th>Learn more</th></tr>
+<tr><td>Open RAW (ARW, CR2, CR3, NEF, DNG, RAF, ORF, RW2), JPEG, PNG, TIFF</td><td><span class="tag ok">WORKING</span></td><td><a href="tutorials.html#first-photo">Tutorial 02</a></td></tr>
+<tr><td>Library with folder tree, cached thumbnails, "Export All"</td><td><span class="tag ok">WORKING</span></td><td><a href="tutorials.html#library">Tutorial 03</a></td></tr>
+<tr><td>Light, colour, sharpen and focus-sharpen sliders</td><td><span class="tag ok">WORKING</span></td><td><a href="tutorials.html#tone">Tutorial 05</a></td></tr>
+<tr><td>Histogram and clipping warnings</td><td><span class="tag ok">WORKING</span></td><td><a href="tutorials.html#histogram">Tutorial 06</a></td></tr>
+<tr><td>Hold-to-compare Before view</td><td><span class="tag ok">WORKING</span></td><td><a href="tutorials.html#compare">Tutorial 07</a></td></tr>
+<tr><td>Noise reduction (luminance and colour)</td><td><span class="tag ok">WORKING</span></td><td><a href="tutorials.html#denoise">Tutorial 08</a></td></tr>
+<tr><td>Color Mixer (only the colours in your photo)</td><td><span class="tag ok">WORKING</span></td><td><a href="tutorials.html#mixer">Tutorial 09</a></td></tr>
+<tr><td>Masks: Lasso, Gradient, Radial (with invert)</td><td><span class="tag ok">WORKING</span></td><td><a href="tutorials.html#masks">Tutorial 10</a></td></tr>
+<tr><td>Skin &amp; Lips adjustments</td><td><span class="tag warn">HEURISTIC</span></td><td><a href="tutorials.html#skin">Tutorial 11</a></td></tr>
+<tr><td>Straighten, keystone, crop</td><td><span class="tag ok">WORKING</span></td><td><a href="tutorials.html#geometry">Tutorial 12</a></td></tr>
+<tr><td>Full history with undo / redo / jump</td><td><span class="tag ok">WORKING</span></td><td><a href="tutorials.html#history">Tutorial 13</a></td></tr>
+<tr><td>Copy / paste settings and named presets</td><td><span class="tag ok">WORKING</span></td><td><a href="tutorials.html#presets">Tutorial 14</a></td></tr>
+<tr><td>AI command bar (local Ollama model)</td><td><span class="tag warn">NEEDS OLLAMA</span></td><td><a href="tutorials.html#ai">Tutorial 15</a></td></tr>
+<tr><td>Export: JPG, PNG, 16-bit TIFF; Instagram and print sizes</td><td><span class="tag ok">WORKING</span></td><td><a href="tutorials.html#export">Tutorial 16</a></td></tr>
+<tr><td>Tethered shooting (Canon via digiCamControl)</td><td><span class="tag warn">ONE CAMERA TESTED</span></td><td><a href="tutorials.html#tether">Tutorial 18</a></td></tr>
+</table></div>
+</section>
+
+<section>
+<h2>What does not exist yet</h2>
+<p>We would rather you hear it from us before you install it.</p>
+<div class="tbl"><table>
+<tr><th>Item</th><th>Status</th></tr>
+<tr><td>Edit tab (combining several images)</td><td><span class="tag bad">PLACEHOLDER</span></td></tr>
+<tr><td>Release tab (advanced digital and print output)</td><td><span class="tag bad">PLACEHOLDER</span></td></tr>
+<tr><td>Culling (rate, flag, reject), focus stacking, panorama and HDR merge</td><td><span class="tag bad">NOT BUILT</span></td></tr>
+<tr><td>Tone curve, spot removal, lens correction, dehaze, range masks</td><td><span class="tag bad">NOT BUILT</span></td></tr>
+<tr><td>Object-aware edits ("make the glass green")</td><td><span class="tag bad">NOT BUILT</span></td></tr>
+<tr><td>Screenshots in this documentation</td><td><span class="tag warn">MISSING</span></td></tr>
+</table></div>
+<p>The complete list, with reasons, is in <a href="design.html#limits">Known limits &amp; gaps</a>. This is also where we keep colour-science caveats: vibepic's tone and colour maths are simple and repeatable, and are <em>not</em> the same as Lightroom or Adobe Camera Raw.</p>
+</section>
+
+<section>
+<h2>Get it running</h2>
+<pre><code>git clone https://github.com/sghosh37/vibepic.git
+cd vibepic
+python -m venv .venv
+# Windows PowerShell:  .\.venv\Scripts\Activate.ps1
+# macOS / Linux:       source .venv/bin/activate
+python -m pip install -r requirements.txt
+python run.py</code></pre>
+<p>Your browser opens at <code>http://127.0.0.1:8756</code>. Full instructions, including the optional AI bar and tethering set-up, are in <a href="tutorials.html#install">Tutorial 01</a>.</p>
+</section>
+
+<section>
+<h2>Principles</h2>
+<ul>
+<li><b>Your files are never changed.</b> Edits are a recipe stored next to your data; the source photo is only ever read.</li>
+<li><b>Local first.</b> The server listens on your own computer only. The optional AI model also runs locally. vibepic itself sends nothing to any outside service.</li>
+<li><b>Open and truthful.</b> GNU GPL v3. If something is unfinished, approximate or untested, the documentation says so.</li>
+</ul>
+</section>
+
+<footer>
+vibepic · Copyright (C) 2026 Suman Ghosh · Licensed under the GNU General Public License v3.0 · <a href="https://github.com/sghosh37/vibepic/blob/main/LICENSE">Licence text</a> · Source: <a href="https://github.com/sghosh37/vibepic">github.com/sghosh37/vibepic</a>
+</footer>
+</main>
+</div>
+</body>
+</html>

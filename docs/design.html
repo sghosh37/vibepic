@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>vibepic Design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="topbar"><div class="in">
+  <a class="brand" href="index.html">vibe<span>pic</span></a>
+  <a class="nav" href="index.html">About</a>
+  <a class="nav" href="tutorials.html">Tutorials</a>
+  <a class="nav" href="design.html" aria-current="page">Software design</a>
+  <span class="sp"></span>
+  <a class="gh" href="https://github.com/sghosh37/vibepic">github.com/sghosh37/vibepic</a>
+</div></div>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <div class="k">Contents</div>
+  <ol>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#process">Process &amp; files</a></li>
+    <li><a href="#api">HTTP API</a></li>
+    <li><a href="#session">The session</a></li>
+    <li><a href="#stack">Edit stack</a></li>
+    <li><a href="#ops">Operations reference</a></li>
+    <li><a href="#masks">Masks</a></li>
+    <li><a href="#analysis">Colour &amp; skin analysis</a></li>
+    <li><a href="#render">Preview &amp; export</a></li>
+    <li><a href="#history">History</a></li>
+    <li><a href="#presets">Copy, paste &amp; presets</a></li>
+    <li><a href="#storage">Where data lives</a></li>
+    <li><a href="#library">Library</a></li>
+    <li><a href="#frontend">Frontend</a></li>
+    <li><a href="#ai">AI command bar</a></li>
+    <li><a href="#tether">Tethering</a></li>
+    <li><a href="#tests">Tests</a></li>
+    <li><a href="#limits">Known limits &amp; gaps</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <div class="eyebrow">Design overview · sghosh37/vibepic</div>
+  <h1>vibepic</h1>
+  <p class="lede">A non-destructive RAW and photo editor that runs on your own computer. A small Python server decodes and edits the photo; the interface is a plain web page in your browser. Every edit is a recipe step replayed on the untouched original, so your files are never changed.</p>
+  <div class="facts">
+    <span><b>Python</b> standard-library server</span>
+    <span><b>No build step</b> vanilla HTML / CSS / ES modules</span>
+    <span><b>NumPy + OpenCV</b> image maths</span>
+    <span><b>rawpy / LibRaw</b> RAW decoding</span>
+    <span><b>GPL v3</b></span>
+  </div>
+</header>
+
+<div class="why">
+  <b>How to read this page.</b> It is written from the code on the <code>main</code> branch, and it states what the software does <em>and what it does not do</em>. Section 18 lists every known limit and every unfinished part. Nothing is left out to make the software look better.
+</div>
+
+<section id="overview">
+<h2><span class="n">01</span>Overview</h2>
+<p>vibepic has five tabs. Three do real work (Library, Develop, Tether). Two are placeholders (Edit, Release). The heart of the program is the <b>Develop</b> tab and the <b>edit stack</b> behind it.</p>
+<div class="tbl"><table>
+<tr><th>Tab</th><th>What it does</th><th>Status</th></tr>
+<tr><td>Library</td><td>Pick a folder of RAW photos, browse thumbnails and a folder tree, open a photo, export the whole folder.</td><td><span class="tag ok">WORKING</span></td></tr>
+<tr><td>Develop</td><td>Edit one photo: sliders, masks, colour, noise reduction, crop, history, presets, histogram, before/after, AI command bar, export.</td><td><span class="tag ok">WORKING</span></td></tr>
+<tr><td>Edit</td><td>Intended for combining several images (juxtaposition, cutting, opacity blending).</td><td><span class="tag bad">PLACEHOLDER</span></td></tr>
+<tr><td>Release</td><td>Intended for advanced digital and print export options.</td><td><span class="tag bad">PLACEHOLDER</span></td></tr>
+<tr><td>Tether</td><td>Shoot with a Canon camera connected to the computer and see each shot appear. Needs digiCamControl.</td><td><span class="tag warn">WORKING, ONE CAMERA TESTED</span></td></tr>
+</table></div>
+
+<div class="diagram">
+  <div class="cap">FIG 1 · THE WHOLE SYSTEM</div>
+  <svg viewBox="0 0 880 360" role="img" aria-label="Browser talks JSON over HTTP to the Python server, which holds one Session and reads and writes files on disk">
+    <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+    <rect class="soft" x="10" y="20" width="250" height="320" rx="10"/>
+    <text x="24" y="44" font-size="13" class="mono dim">YOUR BROWSER (frontend/)</text>
+    <rect class="box" x="30" y="60" width="210" height="44" rx="6"/><text x="135" y="87" text-anchor="middle" font-size="14">Library tab</text>
+    <rect class="box" x="30" y="114" width="210" height="44" rx="6"/><text x="135" y="141" text-anchor="middle" font-size="14">Develop tab (panels)</text>
+    <rect class="box" x="30" y="168" width="210" height="44" rx="6"/><text x="135" y="195" text-anchor="middle" font-size="14">Tether tab</text>
+    <rect class="box" x="30" y="222" width="210" height="44" rx="6"/><text x="135" y="249" text-anchor="middle" font-size="14">Edit / Release (stubs)</text>
+    <text x="135" y="296" text-anchor="middle" font-size="12" class="dim">zoom, pan, histogram, clipping,</text>
+    <text x="135" y="313" text-anchor="middle" font-size="12" class="dim">before/after run only here</text>
+    <path class="ar" d="M262 150 L338 150"/><path class="ar" d="M338 190 L262 190"/>
+    <text x="300" y="140" text-anchor="middle" font-size="11" class="mono dim">JSON</text>
+    <text x="300" y="212" text-anchor="middle" font-size="11" class="mono dim">preview JPEG</text>
+    <rect class="soft" x="340" y="20" width="280" height="320" rx="10"/>
+    <text x="354" y="44" font-size="13" class="mono dim">PYTHON PROCESS · 127.0.0.1:8756</text>
+    <rect class="box" x="360" y="60" width="240" height="44" rx="6"/><text x="480" y="87" text-anchor="middle" font-size="14">server.py · routes + static files</text>
+    <rect class="box" x="360" y="114" width="240" height="44" rx="6"/><text x="480" y="141" text-anchor="middle" font-size="14">state.py · one Session</text>
+    <rect class="box" x="360" y="168" width="240" height="44" rx="6"/><text x="480" y="195" text-anchor="middle" font-size="14">edit_stack.py · op list + replay</text>
+    <rect class="box" x="360" y="222" width="240" height="44" rx="6"/><text x="480" y="249" text-anchor="middle" font-size="14">ops.py · pure image functions</text>
+    <text x="480" y="296" text-anchor="middle" font-size="12" class="dim">decoder · library · catalog · metadata</text>
+    <text x="480" y="313" text-anchor="middle" font-size="12" class="dim">ai_command · tether · analysis</text>
+    <path class="ar" d="M622 150 L698 150"/><path class="ar" d="M698 190 L622 190"/>
+    <rect class="soft" x="700" y="20" width="170" height="320" rx="10"/>
+    <text x="714" y="44" font-size="13" class="mono dim">YOUR DISK</text>
+    <rect class="box" x="716" y="60" width="138" height="44" rx="6"/><text x="785" y="87" text-anchor="middle" font-size="13">photos (read only)</text>
+    <rect class="box" x="716" y="114" width="138" height="44" rx="6"/><text x="785" y="141" text-anchor="middle" font-size="13">edit recipes</text>
+    <rect class="box" x="716" y="168" width="138" height="44" rx="6"/><text x="785" y="195" text-anchor="middle" font-size="13">thumbnail cache</text>
+    <rect class="box" x="716" y="222" width="138" height="44" rx="6"/><text x="785" y="249" text-anchor="middle" font-size="13">exports you choose</text>
+    <text x="785" y="296" text-anchor="middle" font-size="12" class="dim">presets, app state</text>
+    <path class="ar" d="M480 342 L480 354" style="display:none"/>
+  </svg>
+</div>
+<p>Two optional programs run beside vibepic and are never required: <b>Ollama</b> (a local language model, for the AI command bar) and <b>digiCamControl</b> (for tethering). Both are reached over plain local HTTP using Python's <code>urllib</code>. Nothing is sent to any outside service by vibepic itself.</p>
+</section>
+
+<section id="process">
+<h2><span class="n">02</span>Process &amp; files</h2>
+<p>You start it with <code>python run.py</code>. That calls <code>backend.api.server.main()</code>, which starts a <code>ThreadingHTTPServer</code> bound to <code>127.0.0.1</code> (this computer only), port <code>8756</code>, and opens your browser at that address. The server does two jobs: it answers JSON requests under <code>/api/</code>, and it serves the files in <code>frontend/</code> as-is.</p>
+<div class="tbl"><table>
+<tr><th>Path</th><th>Role</th></tr>
+<tr><td><code>run.py</code></td><td>Entry point. Three lines.</td></tr>
+<tr><td><code>backend/api/server.py</code></td><td>HTTP handler: one big <code>if / elif</code> on the request path, static file serving, JSON errors (HTTP 500 with <code>{"error": …}</code>).</td></tr>
+<tr><td><code>backend/api/state.py</code></td><td>The <code>Session</code>: everything about "the photo you are editing now". About 1,100 lines.</td></tr>
+<tr><td><code>backend/api/app_state.py</code></td><td>Small remembered preferences (last folder, last photo) and the movable <em>data root</em>.</td></tr>
+<tr><td><code>backend/api/presets.py</code></td><td>Named presets, stored as one JSON file.</td></tr>
+<tr><td><code>backend/engine/ops.py</code></td><td>All edit functions. Pure: image in, image out.</td></tr>
+<tr><td><code>backend/engine/edit_stack.py</code></td><td>The ordered list of edits and the code that replays it.</td></tr>
+<tr><td><code>backend/engine/decoder.py</code></td><td>Reads RAW (rawpy) and JPEG/PNG/TIFF (OpenCV); writes JPG/PNG/TIFF.</td></tr>
+<tr><td><code>backend/engine/library.py</code>, <code>catalog.py</code></td><td>Folder scanning, thumbnails, "export all", and the per-folder edit catalog.</td></tr>
+<tr><td><code>backend/engine/metadata.py</code></td><td>Reads all EXIF; edits three fields.</td></tr>
+<tr><td><code>backend/engine/color_analysis.py</code>, <code>skin_analysis.py</code></td><td>Which colours are in the photo; where skin and lips are.</td></tr>
+<tr><td><code>backend/engine/ai_command.py</code></td><td>Turns a sentence into edits via a local Ollama model.</td></tr>
+<tr><td><code>backend/engine/tether.py</code></td><td>Client for digiCamControl's web API.</td></tr>
+<tr><td><code>frontend/</code></td><td><code>index.html</code>, <code>main.js</code>, <code>bootstrap.js</code>, <code>styles/*.css</code>, <code>core/*.js</code>, <code>tabs/*.js</code>, <code>tabs/develop/*.js</code>. No bundler, no npm.</td></tr>
+<tr><td><code>tests/</code></td><td>14 plain Python scripts. No test framework.</td></tr>
+</table></div>
+<p>Dependencies (<code>requirements.txt</code>): <code>numpy</code>, <code>opencv-python-headless</code>, <code>rawpy</code>, <code>exifread</code>, <code>Pillow</code>. Native file dialogs use <code>osascript</code> on macOS and <code>tkinter</code> on Windows and Linux.</p>
+</section>
+
+<section id="api">
+<h2><span class="n">03</span>HTTP API</h2>
+<p>The browser never edits pixels. It sends small JSON requests and gets back the new state plus a preview image. Almost every request that changes the photo returns the same <b>state response</b>: <code>source_path</code>, <code>width</code>, <code>height</code>, the full <code>ops</code> list, <code>preview_b64</code> (the preview as a base-64 JPEG) and the <code>history</code> timeline. That makes the frontend simple: apply whatever comes back.</p>
+<div class="tbl"><table>
+<tr><th>Group</th><th>Routes</th></tr>
+<tr><td>Opening photos</td><td><code>POST /api/browse</code> (native file dialog), <code>/api/load</code></td></tr>
+<tr><td>Reading state</td><td><code>GET /api/ops</code>, <code>/api/app_state</code>, <code>/api/settings</code>, <code>/api/metadata</code>, <code>/api/color_bands</code>, <code>/api/skin_regions</code>, <code>/api/export/dimensions</code></td></tr>
+<tr><td>Slider edits</td><td><code>POST /api/adjust</code> (set or update the one slider-owned op of a type)</td></tr>
+<tr><td>Layered edits</td><td><code>POST /api/op/add</code>, <code>/api/op/update</code>, <code>/api/op/remove</code>, <code>/api/op/toggle</code></td></tr>
+<tr><td>Colour &amp; skin</td><td><code>POST /api/color_bands/adjust</code>, <code>/api/mask/color_bands</code>, <code>/api/skin_regions/adjust</code></td></tr>
+<tr><td>History</td><td><code>POST /api/undo</code>, <code>/api/redo</code>, <code>/api/history/jump</code>, <code>/api/history/remove</code></td></tr>
+<tr><td>Compare</td><td><code>GET /api/preview/original</code> (the photo with every edit off)</td></tr>
+<tr><td>Copy / presets</td><td><code>POST /api/settings/copy</code>, <code>/api/settings/paste</code>; <code>GET /api/presets</code>; <code>POST /api/presets/save</code>, <code>/apply</code>, <code>/delete</code></td></tr>
+<tr><td>AI command</td><td><code>POST /api/ai_command</code>, <code>/api/ai_command/confirm</code>, <code>/api/ai_command/reject</code></td></tr>
+<tr><td>Export</td><td><code>POST /api/export/start</code>, <code>/api/export/progress</code>, <code>/api/browse_save</code></td></tr>
+<tr><td>Library</td><td><code>POST /api/browse_folder</code>, <code>/api/library/load</code>, <code>/thumbnail</code>, <code>/open</code>, <code>/recent/remove</code>, <code>/export/start</code>, <code>/export/progress</code></td></tr>
+<tr><td>Metadata &amp; settings</td><td><code>POST /api/metadata/update</code>, <code>/api/settings/data_root</code></td></tr>
+<tr><td>Tether</td><td><code>POST /api/tether/status</code>, <code>/set_property</code>, <code>/set_destination</code>, <code>/capture</code>, <code>/check_new_capture</code></td></tr>
+</table></div>
+<div class="why warn"><b>No login, by design.</b> The server only listens on <code>127.0.0.1</code>, so only programs on your own computer can reach it, and it has no authentication. Do not expose port 8756 to a network.</div>
+<p>Long jobs (single-photo export, library export) run on a background thread. The browser starts them with <code>…/start</code> and polls <code>…/progress</code> every moment, which returns a percentage, the current stage, and for the library export an estimated time left.</p>
+</section>
+
+<section id="session">
+<h2><span class="n">04</span>The session</h2>
+<p><code>Session</code> (module-level singleton <code>session</code> in <code>state.py</code>) is the editor's memory for one photo at a time. This is a personal local tool, not a multi-user server, so one global object is the right size of solution.</p>
+<ul>
+<li><b>Decoded source.</b> On open, the photo is decoded once and kept in memory. For RAW files this uses <code>half_size=True</code>: each 2×2 block of sensor pixels is binned instead of fully demosaiced, so opening takes a fraction of the time at about half the linear resolution. JPEG/PNG/TIFF are decoded normally. The variable is named <code>_decoded_full</code> but, for RAW, it is the half-size decode.</li>
+<li><b>The edit stack</b> (section 05), its <b>history</b> (section 10), the <b>pending AI proposal</b>, cached <b>skin regions</b>, and the <b>library context</b> (which library folder and which photo inside it, if opened from the Library tab).</li>
+<li><b>One lock.</b> A <code>threading.Lock</code> guards changes to the op list and history, because the server answers requests on several threads.</li>
+<li><b>Background jobs</b>: the single-photo export job, the library export job, and the tether capture state.</li>
+</ul>
+<p>Switching photos replaces the stack, clears history and starts a new baseline entry "Opened Photo".</p>
+</section>
+
+<section id="stack">
+<h2><span class="n">05</span>Edit stack</h2>
+<p>An edit is an <code>EditOp</code>: an <code>id</code>, a <code>type</code> (a key in the op registry), a <code>params</code> dictionary, an <code>enabled</code> flag, an optional <code>mask_ref</code> and an optional <code>source_command</code> (the sentence that produced it, if it came from the AI bar). The stack is just an ordered list of them. To make the picture, the stack takes the decoded source and applies each enabled op in order. Nothing is ever baked in; changing or deleting a step simply replays the list.</p>
+
+<div class="diagram">
+  <div class="cap">FIG 2 · HOW A PICTURE IS MADE (EditStack.render)</div>
+  <svg viewBox="0 0 880 150" role="img" aria-label="Decode, then denoise first, then every other op in stored order, then clip to the range and resize">
+    <defs><marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5a6876"/></marker></defs>
+    <rect class="box" x="10" y="40" width="130" height="60" rx="8"/><text x="75" y="67" text-anchor="middle" font-size="14">Decode</text><text x="75" y="86" text-anchor="middle" font-size="11" class="dim">float32 RGB, 0–1</text>
+    <path d="M142 70 L178 70" stroke="#5a6876" stroke-width="1.5" fill="none" marker-end="url(#arr2)"/>
+    <rect class="box" x="180" y="40" width="130" height="60" rx="8"/><rect class="acc" x="180" y="40" width="130" height="60" rx="8"/><text x="245" y="67" text-anchor="middle" font-size="14">Noise reduction</text><text x="245" y="86" text-anchor="middle" font-size="11" class="dim">always first</text>
+    <path d="M312 70 L348 70" stroke="#5a6876" stroke-width="1.5" fill="none" marker-end="url(#arr2)"/>
+    <rect class="box" x="350" y="40" width="290" height="60" rx="8"/><text x="495" y="67" text-anchor="middle" font-size="14">Every other enabled op</text><text x="495" y="86" text-anchor="middle" font-size="11" class="dim">in the order they were added</text>
+    <path d="M642 70 L678 70" stroke="#5a6876" stroke-width="1.5" fill="none" marker-end="url(#arr2)"/>
+    <rect class="box" x="680" y="40" width="190" height="60" rx="8"/><text x="775" y="67" text-anchor="middle" font-size="14">Result</text><text x="775" y="86" text-anchor="middle" font-size="11" class="dim">preview JPEG or export file</text>
+  </svg>
+</div>
+
+<h3>Two kinds of op</h3>
+<div class="grid2">
+  <div class="box"><h4>Slider-owned ("singleton")</h4><p>Exposure, White Balance, Contrast, Saturation, Shadows &amp; Highlights, Sharpen, Focus Sharpen, Noise Reduction, Transform, Crop. There is at most one of each. Moving a slider updates that op in place (<code>/api/adjust</code>) instead of piling up new ones.</p></div>
+  <div class="box"><h4>Layered</h4><p>Masks, Color Mixer bands, Skin &amp; Lips, and anything the AI bar produced. Each is its own op with its own id, added with <code>/api/op/add</code>, and individually removable. An AI edit of a slider type (say Exposure) is a layered op, so it never silently moves your own slider.</p></div>
+</div>
+<p>An op counts as slider-owned only if its type is in <code>SINGLETON_OP_TYPES</code>, it has no mask, and it has no <code>source_command</code>.</p>
+<p><b>Order rule.</b> The stored order is the order edits were made, and the stack keeps it. The single exception is <code>denoise</code>: <code>EditStack.render</code> sorts it to the front at render time (a stable sort, so everything else keeps its order). Noise reduction has to see the raw noise before exposure or contrast amplify it, and before crop or transform resample it.</p>
+</section>
+
+<section id="ops">
+<h2><span class="n">06</span>Operations reference</h2>
+<p>All edits live in <code>ops.py</code> and take and return a <code>float32</code> RGB array scaled 0–1. They never change their input in place. The values are the real ranges used by the interface.</p>
+<div class="tbl"><table>
+<tr><th>Op</th><th>Controls &amp; range</th><th>What it actually does</th></tr>
+<tr><td><code>exposure</code></td><td>stops −3…3</td><td>Multiplies every channel by <code>2^stops</code>, then clips to 0–1.</td></tr>
+<tr><td><code>white_balance</code></td><td>temp −100…100, tint −100…100</td><td>Temp scales red by <code>1+0.3·t</code> and blue by <code>1−0.3·t</code>. Tint scales green by <code>1−0.2·g</code>. A simple channel gain, not a colour-temperature model.</td></tr>
+<tr><td><code>contrast</code></td><td>−100…100</td><td><code>(x − 0.5)·(1 + amount/100) + 0.5</code>. Pivots on mid grey.</td></tr>
+<tr><td><code>saturation</code></td><td>−100…100</td><td>Scales HSV saturation by <code>1 + amount/100</code>.</td></tr>
+<tr><td><code>shadows_highlights</code></td><td>shadows −100…100, highlights −100…100</td><td>Mean of R, G, B is the brightness. Shadows lift pixels weighted by <code>1 − 2·lum</code>; highlight recovery darkens pixels weighted by <code>2·(lum − 0.5)</code>. Each moves a pixel by at most 0.5.</td></tr>
+<tr><td><code>sharpen</code></td><td>0…100</td><td>Unsharp mask with a fixed Gaussian radius of 2 px.</td></tr>
+<tr><td><code>focus_sharpen</code></td><td>0…100</td><td>Same sharpening, but multiplied by a "how in focus is this spot" map built from local Laplacian variance, so blurred backgrounds stay clean.</td></tr>
+<tr><td><code>denoise</code></td><td>luminance 0…100, color 0…100</td><td>Section 06a below.</td></tr>
+<tr><td><code>hue_target_adjust</code></td><td>hue, width, saturation Δ, luminance Δ</td><td>Colour Mixer. Weight is 1 at the chosen hue, falling linearly to 0 at <code>width</code> degrees away; it adds to saturation and value in HSV.</td></tr>
+<tr><td><code>skin_tone_adjust</code></td><td>warmth, tint, brightness, saturation, strength (default 70)</td><td>Applies the changes, then blends through a soft skin or lip mask scaled by strength.</td></tr>
+<tr><td><code>transform</code></td><td>vertical, horizontal (keystone) −100…100; rotate −45…45°; aspect −90…90; scale; X/Y offset −100…100</td><td>One combined warp (perspective, rotation, stretch, zoom, pan) so the picture is resampled once. The canvas keeps its size; uncovered corners are black.</td></tr>
+<tr><td><code>crop</code></td><td>left, right, top, bottom 0…45 %</td><td>Cuts margins as a percentage of width and height.</td></tr>
+<tr><td><code>local_adjust</code>, <code>linear_gradient_adjust</code>, <code>radial_adjust</code></td><td>shape + tone controls</td><td>The three mask shapes. Section 07.</td></tr>
+<tr><td><code>recolor_masked</code></td><td>mask, target hue, strength</td><td><span class="tag bad">NOT REACHABLE</span> Exists in code but nothing can produce the segmentation mask it needs. The AI bar excludes it.</td></tr>
+</table></div>
+
+<h3 id="denoise">06a · Noise reduction in detail</h3>
+<ul>
+<li>It works on a gamma-lifted copy (<code>x^(1/2.2)</code>) where noise is more even between shadows and highlights, split into luminance <i>Y</i> and two colour-difference channels <i>Cb = B−Y</i>, <i>Cr = R−Y</i>.</li>
+<li><b>Luminance:</b> OpenCV non-local-means. It only accepts 8-bit data, so it runs on a rounded copy, and only the <em>correction</em> (denoised − rounded input) is added back to the float luminance. The picture is never reduced to 8 bits, so shadows do not posterise.</li>
+<li><b>Colour:</b> Gaussian blur of <i>Cb</i> and <i>Cr</i>, applied only where luminance is flat. A strong luminance edge keeps its own colour, so colours do not bleed across edges.</li>
+<li><b>Resolution scaling.</b> Strength is multiplied by <code>clamp(long side / 6000, 0.25, 1)</code>. The preview is a shrunken picture that already averages noise away; without scaling, a slider would look stronger in the preview than in the export. The Gaussian size scales with the image the same way.</li>
+</ul>
+<div class="why warn"><b>Honest note.</b> The decoder asks LibRaw for its default display-encoded output, so the numbers ops work with are already gamma-encoded, not linear light. Exposure is therefore a multiply on display values, not a true change of exposure in linear light, and the extra 1/2.2 lift inside noise reduction is a pragmatic variance-evening step rather than a physically exact one. The edits are consistent and repeatable, but they are not the same maths as Lightroom or Adobe Camera Raw.</div>
+</section>
+
+<section id="masks">
+<h2><span class="n">07</span>Masks</h2>
+<p>A mask limits a set of tone and colour changes to part of the photo. All three shapes share one routine (<code>_apply_masked_adjustments</code>): crop to the mask's bounding box, run the <em>same</em> exposure, contrast, shadows, highlights, white balance, saturation, sharpen, "recover shadows" and Color Mixer functions used by the main panel, and blend the result back using the mask as per-pixel opacity. Because they reuse the main functions, a mask slider always behaves like its main-panel twin.</p>
+<div class="tbl"><table>
+<tr><th>Shape</th><th>How you draw it</th><th>Soft edge</th></tr>
+<tr><td>Lasso (<code>local_adjust</code>)</td><td>Click to start, move the mouse to trace, click again to finish. Shapes under a small size are rejected with a hint.</td><td>Gaussian feather (default 15), scaled to the shape's own bounding box so small selections on big photos are not blurred away.</td></tr>
+<tr><td>Linear gradient</td><td>Drag a line from where the effect should be weakest to where it should be strongest.</td><td>The ramp itself.</td></tr>
+<tr><td>Radial (<code>radial_adjust</code>)</td><td>Drag a box; an oval is fitted inside it. Optional <b>Invert</b> adjusts everything outside (a vignette).</td><td>Same bounding-box feather. A near-zero radius is rejected <em>before</em> inversion so a mis-click cannot become "adjust the whole photo".</td></tr>
+</table></div>
+<p>Each mask has nine tone sliders (Exposure ±3, Contrast, Shadows, Highlights, Temp, Tint, Saturation, Sharpen 0–100, Recover Shadows) and its own Color Mixer. Shape points are stored as percentages of width and height, so a mask lines up at any resolution. The feather amount is stored with the mask (default 15) but has no slider in the panel today.</p>
+</section>
+
+<section id="analysis">
+<h2><span class="n">08</span>Colour &amp; skin analysis</h2>
+<h3>Which colours does the Color Mixer offer?</h3>
+<p>Eight hue bands exist: Red 0°, Orange 30°, Yellow 60°, Green 120°, Aqua 180°, Blue 240°, Purple 270°, Magenta 300°. The panel shows only those meaningfully present in <em>this</em> photo. Detection assigns each pixel's colour weight to its single nearest band (a hard partition), deliberately separate from the soft 40° falloff the edit uses, so one real colour is not double-counted across neighbouring bands. Before measuring, a grey-world white-balance correction is applied to a <em>copy</em> so a strong colour cast in the camera's as-shot balance does not hide a subject's colour. That copy is only for detection; it never touches the editable image. Detection runs once per photo, so the list does not shift while you edit.</p>
+<h3>Skin and lips</h3>
+<p>Detection is deliberately lightweight, with no machine-learning model: grey-world correction, broad YCrCb and HSV skin thresholds, connected components (ignoring any region under 0.3 % of the image), and a heuristic that treats a lower blob as lips. It works at up to 900 px and produces soft masks. It is a heuristic: it can miss skin in unusual light or pick up skin-coloured objects.</p>
+</section>
+
+<section id="render">
+<h2><span class="n">09</span>Preview &amp; export</h2>
+<div class="tbl"><table>
+<tr><th></th><th>Preview (what you see)</th><th>Export (what you save)</th></tr>
+<tr><td>Source</td><td>The decode kept in memory (half-size for RAW), shrunk so the longest side is at most 1400 px (<code>INTER_AREA</code>).</td><td>A <b>fresh full-resolution decode</b> from disk, never the cached one.</td></tr>
+<tr><td>Result</td><td>JPEG at quality 90, base-64, sent in the JSON.</td><td>JPG (quality 95), PNG, or 16-bit TIFF.</td></tr>
+<tr><td>Sizes</td><td>Fixed.</td><td>Current size; 4 Instagram sizes; 7 print sizes at 300 DPI; custom exact size.</td></tr>
+</table></div>
+<p><b>Fit vs fill.</b> Print sizes use <em>fit</em>: the whole photo, never cropped, never enlarged past its own resolution. Instagram and custom sizes use <em>fill</em>: scale to cover, then centre-crop to the exact pixel size (this can enlarge).</p>
+<p><b>Metadata on export.</b> Owner, copyright and description are written as EXIF on 8-bit exports only. 16-bit TIFF export skips metadata because Pillow cannot round-trip 3-channel 16-bit data without damaging pixels.</p>
+<div class="why warn"><b>Preview and export are not pixel-identical.</b> Some ops use fixed pixel sizes (sharpen's 2 px radius; focus detection) and RAW preview comes from a half-size decode, so fine detail such as sharpening and noise looks slightly different at full size. Noise reduction compensates for resolution (section 06a); sharpening does not. Judge sharpening and noise at 100 % zoom, and check an export.</div>
+</section>
+
+<section id="history">
+<h2><span class="n">10</span>History</h2>
+<p>History is a list of snapshots of the whole op list, each with a label and a time. After every change the session calls <code>_commit_history(label)</code> and then saves. There are up to <b>200</b> entries.</p>
+<ul>
+<li><b>Labels</b> name what changed. If exactly one field of a multi-field op changed (for example Transform → Rotate), the label says so; if several changed within one slider drag window it uses the op's name.</li>
+<li>If a change leaves the op list exactly as it was, no entry is added.</li>
+<li><b>Undo / redo / jump</b> swap the list of ops in place and do not create a new entry. A new edit after undoing drops the abandoned "redo" branch.</li>
+<li>You can remove any past entry except the current one.</li>
+<li>History is saved with the photo's edits, so it survives restarting the app.</li>
+</ul>
+</section>
+
+<section id="presets">
+<h2><span class="n">11</span>Copy, paste &amp; presets</h2>
+<p>Both use the same snapshot: the photo's ops as plain data without ids. Crop and Transform are left out unless you tick the box, because they rarely suit another photo. Skin &amp; Lips edits are always left out (they refer to regions detected in the source photo).</p>
+<p>Applying is idempotent and is one history step:</p>
+<ul>
+<li>A <b>slider op</b> in the snapshot replaces the destination's own slider op of that type.</li>
+<li>A <b>layered op</b> type in the snapshot (mask shape, Color Mixer, AI edit) first removes the destination's existing ops of that type, then adds the new ones. Pasting twice therefore cannot duplicate masks.</li>
+<li>Anything the snapshot does not mention stays untouched.</li>
+</ul>
+<p>The clipboard is held by the server in memory, so it survives switching photos but not restarting the app. Presets are saved to <code>presets.json</code> in the data root, are shared by every library, and are written atomically (write to a temporary file, then replace).</p>
+</section>
+
+<section id="storage">
+<h2><span class="n">12</span>Where data lives</h2>
+<div class="diagram">
+  <div class="cap">FIG 3 · WHAT IS WRITTEN WHERE</div>
+  <svg viewBox="0 0 880 250" role="img" aria-label="Photos are only read. Edits go to a sidecar or catalog. App state and presets go in the data root. Thumbnails go in a cache folder.">
+    <rect class="soft" x="10" y="14" width="270" height="222" rx="10"/><text x="24" y="38" font-size="13" class="mono dim">YOUR PHOTOS</text>
+    <rect class="box" x="26" y="54" width="238" height="44" rx="6"/><text x="145" y="81" text-anchor="middle" font-size="14">IMG_0001.CR2 …</text>
+    <text x="145" y="128" text-anchor="middle" font-size="13">never modified</text>
+    <rect class="box" x="26" y="150" width="238" height="64" rx="6"/><text x="145" y="176" text-anchor="middle" font-size="13">photo.jpg.editstack.json</text><text x="145" y="196" text-anchor="middle" font-size="11" class="dim">sidecar, only for "Browse Photo"</text>
+    <rect class="soft" x="300" y="14" width="300" height="222" rx="10"/><text x="314" y="38" font-size="13" class="mono dim">DATA ROOT (movable)</text>
+    <rect class="box" x="316" y="54" width="268" height="40" rx="6"/><text x="450" y="79" text-anchor="middle" font-size="13">catalogs/&lt;folder id&gt;.json</text>
+    <rect class="box" x="316" y="102" width="268" height="40" rx="6"/><text x="450" y="127" text-anchor="middle" font-size="13">app_state.json</text>
+    <rect class="box" x="316" y="150" width="268" height="40" rx="6"/><text x="450" y="175" text-anchor="middle" font-size="13">presets.json</text>
+    <text x="450" y="218" text-anchor="middle" font-size="11" class="dim">default: ~/.vibepic</text>
+    <rect class="soft" x="620" y="14" width="250" height="222" rx="10"/><text x="634" y="38" font-size="13" class="mono dim">CACHE</text>
+    <rect class="box" x="636" y="54" width="218" height="64" rx="6"/><text x="745" y="80" text-anchor="middle" font-size="13">~/.vibepic/cache/…/thumbs</text><text x="745" y="100" text-anchor="middle" font-size="11" class="dim">320 px thumbnails, rebuilt if stale</text>
+  </svg>
+</div>
+<ul>
+<li><b>Sidecar.</b> A photo opened with <b>Browse Photo</b> keeps its edits in <code>&lt;photo&gt;.editstack.json</code> beside it.</li>
+<li><b>Catalog.</b> Photos opened from the <b>Library</b> keep edits and edited Description / Artist / Copyright in one JSON per library folder, keyed by the path relative to that folder. The file name is a hash of the folder's absolute path.</li>
+<li><b>Data root.</b> Holds catalogs, <code>app_state.json</code> (last folder, last photo, recent folders) and <code>presets.json</code>. Its location is recorded in a small pointer file, <code>~/.vibepic_config.json</code>, which lives outside the data root so the root can be moved from the interface (Change Metadata Location…).</li>
+<li><b>Cache.</b> Thumbnails live at <code>~/.vibepic/cache/&lt;folder id&gt;/thumbs</code>, rebuilt when the photo is newer than its thumbnail. This path is fixed and does <em>not</em> move with the data root.</li>
+</ul>
+<div class="why warn"><b>A real gotcha.</b> The same photo opened with Browse Photo (sidecar) and from the Library (catalog) has two separate edit recipes. Edits made one way do not appear when opened the other way. Use one route per photo.</div>
+</section>
+
+<section id="library">
+<h2><span class="n">13</span>Library</h2>
+<ul>
+<li><b>Scanning.</b> The folder is walked recursively; only RAW files are listed: <code>.arw .cr2 .cr3 .nef .dng .raf .orf .rw2</code>. JPEG, PNG and TIFF files in a folder do not appear (you can still open one with Browse Photo).</li>
+<li><b>Thumbnails</b> load lazily as cells scroll into view and are cached on disk.</li>
+<li><b>Export all.</b> Renders every photo with its saved edits into a mirrored folder tree under a destination you choose. Output files are JPEG named <code>&lt;original name&gt;.jpg</code> appended (so <code>IMG_1.CR2</code> becomes <code>IMG_1.CR2.jpg</code>, and a RAW+JPEG pair never collides). Runs on a background thread with a progress bar and a time estimate based on a moving average of per-photo time.</li>
+<li><b>RAW over JPEG.</b> When a camera shoots RAW+JPEG, the RAW is treated as the real file.</li>
+</ul>
+</section>
+
+<section id="frontend">
+<h2><span class="n">14</span>Frontend</h2>
+<p>One HTML page (<code>index.html</code>) with five views, plain CSS files and ES modules loaded from <code>main.js</code>. There is no framework, bundler or package manager.</p>
+<ul>
+<li><b>Shared state</b> lives in <code>tabs/develop/state.js</code>: the open photo's ops, the registry of DOM elements, and two functions every panel uses: <code>applyState(data)</code> (full refresh) and <code>applyLightweightUpdate(data)</code> (cheap refresh during slider drags). Panels register their own redraw function with <code>registerPanelRefresh</code>, so the main file never imports every panel (which would create circular imports).</li>
+<li><b>Sliders.</b> Each slider row is a range input plus a number input. Changes wait 120 ms (debounce) before being sent. When an op has two related sliders (for example Temp and Tint), both values are sent together.</li>
+<li><b>Zoom and pan</b> are a CSS transform on the already-rendered preview, so they are instant and never re-render. The zoom range is 25 %–500 %.</li>
+<li><b>Overlays</b> that must follow the photo through zoom and pan (clipping warning, before/after, mask outlines, composition grid) copy the preview image's layout box and its transform.</li>
+</ul>
+<h3>Features that run only in the browser</h3>
+<div class="tbl"><table>
+<tr><th>Feature</th><th>How it works</th></tr>
+<tr><td>Histogram</td><td>On every preview load, the image is drawn to a canvas (longest side 512 px), and red, green, blue and luminance are counted into 256 bins. The vertical scale is a square root so dark photos remain readable. It reports "Crushed" (every channel ≤ 2) and "Blown" (any channel ≥ 250) as percentages. It describes the 8-bit preview you see, not the raw sensor data.</td></tr>
+<tr><td>Clipping overlay (<kbd>J</kbd>)</td><td>A second canvas (longest side 1400 px) painting blown pixels red and crushed pixels blue over the photo.</td></tr>
+<tr><td>Before / after (<kbd>\</kbd> hold)</td><td>Asks the server for the unedited render (<code>/api/preview/original</code>, cached per photo) and shows it on an overlay image while the key or button is held. The edited preview underneath is never replaced.</td></tr>
+<tr><td>Composition grid (<kbd>G</kbd>)</td><td>Rule-of-thirds lines over the Develop preview or the Tether preview. Built to take more grid types.</td></tr>
+</table></div>
+</section>
+
+<section id="ai">
+<h2><span class="n">15</span>AI command bar</h2>
+<p>You type a sentence such as "make the yellow pop" or "brighter and a bit warmer". <code>ai_command.py</code> sends it to a <b>local</b> Ollama server (<code>http://localhost:11434</code>, model <code>qwen2.5:7b</code> unless <code>VIBEPIC_OLLAMA_MODEL</code> is set) using Ollama's tool-calling as <em>structured extraction</em>: the model is offered nine tools and returns which to call with which numbers. vibepic does not feed results back, so it is one request and one reply, not an agent loop. The request times out after 120 seconds.</p>
+<div class="tbl"><table>
+<tr><th>Tool offered to the model</th><th>Becomes op</th></tr>
+<tr><td><code>adjust_exposure</code></td><td>exposure</td></tr>
+<tr><td><code>adjust_white_balance</code></td><td>white_balance</td></tr>
+<tr><td><code>adjust_contrast</code></td><td>contrast</td></tr>
+<tr><td><code>adjust_saturation</code></td><td>saturation</td></tr>
+<tr><td><code>adjust_color</code></td><td>hue_target_adjust (one colour range)</td></tr>
+<tr><td><code>adjust_shadows_highlights</code></td><td>shadows_highlights</td></tr>
+<tr><td><code>adjust_sharpen</code>, <code>adjust_focus_sharpen</code></td><td>sharpen, focus_sharpen</td></tr>
+<tr><td><code>adjust_transform</code></td><td>transform</td></tr>
+</table></div>
+<p><b>Nothing is applied automatically.</b> The result is held as a <em>pending proposal</em> and rendered to a preview without changing the stack (<code>ops_override</code>). A dialog shows the changes; <b>Apply</b> commits them as layered ops tagged with your sentence, <b>Discard</b> throws them away.</p>
+<div class="why warn"><b>Limits.</b> The model can misread a request. Noise reduction, masks, Color Mixer per-band edits other than <code>adjust_color</code>, crop and the newer features are not exposed to it. Object-aware commands ("make the window glass green") are not supported because there is no segmentation model. If Ollama is not running, the bar says so and everything else works.</div>
+</section>
+
+<section id="tether">
+<h2><span class="n">16</span>Tethering</h2>
+<p>vibepic does not talk to cameras directly. It drives <b>digiCamControl</b> through that program's built-in web server (default <code>http://127.0.0.1:5513</code>, overridable with <code>VIBEPIC_TETHER_HOST</code>). Requests use query strings such as <code>?slc=get&amp;param1=iso</code>, <code>?slc=set…</code>, <code>?slc=list…</code>, <code>?slc=capture</code>.</p>
+<ul>
+<li>The Tether tab polls status every 2 seconds, and only while it is the visible tab.</li>
+<li>Camera settings shown as drop-downs: ISO, Aperture, Shutter Speed, White Balance, Exposure Comp, Image Quality (which controls RAW versus JPEG). Only properties the camera reports get a control.</li>
+<li><b>RAW+JPEG.</b> digiCamControl reports the JPEG half as the last capture, and the RAW may arrive much later (observed from under a minute to over ten). vibepic holds the shot back until the RAW file exists and then shows one entry named for the RAW, never a JPEG placeholder. A shot taken with the camera's own shutter button is detected too.</li>
+<li>Verified only with a <b>Canon 1500D</b>. Other Canon bodies are expected to work; other brands are untested.</li>
+</ul>
+</section>
+
+<section id="tests">
+<h2><span class="n">17</span>Tests</h2>
+<p>The 14 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, and noise reduction.</p>
+<div class="why warn"><b>What is not tested.</b> There are no automated tests for the frontend (histogram, overlays, panels were checked by hand in a browser), no end-to-end tests, and no tests against a real camera or a real Ollama model. The suite, when run, also resets the app's remembered "last opened photo" in your real data root. This is a known flaw in the tests.</div>
+</section>
+
+<section id="limits">
+<h2><span class="n">18</span>Known limits &amp; gaps</h2>
+<p>This is the complete list we know of. If you find one that is missing, please open an issue.</p>
+<div class="tbl"><table>
+<tr><th>Item</th><th>Status</th><th>Detail</th></tr>
+<tr><td>Edit tab</td><td><span class="tag bad">NOT BUILT</span></td><td>A placeholder with one line of text. A multi-image layer model is a different design from the single-photo edit stack and has not been done.</td></tr>
+<tr><td>Release tab</td><td><span class="tag bad">NOT BUILT</span></td><td>Two placeholder sub-tabs (Digital, Physical). Real export lives in the Develop tab.</td></tr>
+<tr><td>Object-aware recolour</td><td><span class="tag bad">NOT BUILT</span></td><td><code>recolor_masked</code> needs a segmentation mask; there is no segmentation model.</td></tr>
+<tr><td>Culling (rate, flag, reject, compare)</td><td><span class="tag bad">NOT BUILT</span></td><td>On the roadmap as high value.</td></tr>
+<tr><td>Focus stacking</td><td><span class="tag bad">NOT BUILT</span></td><td>Next planned feature.</td></tr>
+<tr><td>Panorama, HDR merge</td><td><span class="tag bad">NOT BUILT</span></td><td>Ideas only.</td></tr>
+<tr><td>Tone curve, spot removal, lens correction, dehaze, clarity, range masks</td><td><span class="tag bad">NOT BUILT</span></td><td>Common in other editors; absent here.</td></tr>
+<tr><td>Library lists RAW only</td><td><span class="tag warn">BY DESIGN</span></td><td>JPEG/PNG/TIFF files are opened with Browse Photo, which uses a separate sidecar recipe.</td></tr>
+<tr><td>Colour maths is display-referred</td><td><span class="tag warn">LIMIT</span></td><td>See the note in section 06a. Results are repeatable but not Adobe-compatible.</td></tr>
+<tr><td>Preview ≠ export at fine detail</td><td><span class="tag warn">LIMIT</span></td><td>Half-size RAW decode and fixed-pixel sharpening (section 09).</td></tr>
+<tr><td>RAW decoding uses camera white balance only</td><td><span class="tag warn">LIMIT</span></td><td>No camera-profile or lens-profile support; no colour-management beyond what LibRaw outputs.</td></tr>
+<tr><td>Metadata editing</td><td><span class="tag warn">LIMIT</span></td><td>Only Description, Artist and Copyright, and only for JPEG/TIFF/PNG files. RAW metadata is read-only in the interface.</td></tr>
+<tr><td>Tethering hardware</td><td><span class="tag warn">LIMIT</span></td><td>One camera model tested; needs digiCamControl running on Windows.</td></tr>
+<tr><td>Mask feather</td><td><span class="tag warn">LIMIT</span></td><td>Stored, but no slider in the panel.</td></tr>
+<tr><td>Single user, local only</td><td><span class="tag warn">BY DESIGN</span></td><td>One session, no authentication, bound to 127.0.0.1.</td></tr>
+<tr><td>Documentation has no screenshots</td><td><span class="tag warn">LIMIT</span></td><td>The tutorials describe controls in words.</td></tr>
+</table></div>
+
+<h3>Experimental work that is not in this release</h3>
+<p>Three experiments exist only on the author's machine and are <b>not</b> in the repository, so this page does not document them as features: a virtual <i>light source</i> mask (a screen-blended glow with colour, brightness and falloff), an <i>image overlay</i> tool (screen-blending a placed photo such as a spray-of-water plate), and a <i>grid compositor</i> for the Edit tab. They may be added later after testing.</p>
+</section>
+
+<footer>
+vibepic · <code>run.py</code>, <code>backend/</code>, <code>frontend/</code>, <code>tests/</code>, <code>docs/</code> · This page: <code>docs/design.html</code> · Licensed under the GNU GPL v3 · Written from the code on <code>main</code> as of 12 Dec 2026 (histogram, before/after, copy/paste and presets, noise reduction).
+</footer>
+</main>
+</div>
+</body>
+</html>

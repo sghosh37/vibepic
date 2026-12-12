@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>vibepic Tutorials</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="topbar"><div class="in">
+  <a class="brand" href="index.html">vibe<span>pic</span></a>
+  <a class="nav" href="index.html">About</a>
+  <a class="nav" href="tutorials.html" aria-current="page">Tutorials</a>
+  <a class="nav" href="design.html">Software design</a>
+  <span class="sp"></span>
+  <a class="gh" href="https://github.com/sghosh37/vibepic">github.com/sghosh37/vibepic</a>
+</div></div>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <div class="k">Tutorials</div>
+  <ol>
+    <li><a href="#install">Install &amp; start</a></li>
+    <li><a href="#first-photo">Open your first photo</a></li>
+    <li><a href="#library">Work from the Library</a></li>
+    <li><a href="#basics">The Develop screen</a></li>
+    <li><a href="#tone">Light &amp; colour sliders</a></li>
+    <li><a href="#histogram">Histogram &amp; clipping</a></li>
+    <li><a href="#compare">Before / after</a></li>
+    <li><a href="#denoise">Noise reduction</a></li>
+    <li><a href="#mixer">Color Mixer</a></li>
+    <li><a href="#masks">Local edits with masks</a></li>
+    <li><a href="#skin">Skin &amp; Lips</a></li>
+    <li><a href="#geometry">Straighten, keystone &amp; crop</a></li>
+    <li><a href="#history">History &amp; undo</a></li>
+    <li><a href="#presets">Copy, paste &amp; presets</a></li>
+    <li><a href="#ai">AI command bar</a></li>
+    <li><a href="#export">Export</a></li>
+    <li><a href="#info">Photo Info</a></li>
+    <li><a href="#tether">Tethered shooting</a></li>
+    <li><a href="#recipes">Worked examples</a></li>
+    <li><a href="#keys">Keyboard shortcuts</a></li>
+    <li><a href="#trouble">Troubleshooting</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <div class="eyebrow">Tutorials · sghosh37/vibepic</div>
+  <h1>Using vibepic</h1>
+  <p class="lede">Step-by-step guides for every feature that works today, written from the interface as it is on <code>main</code>. Each tutorial says what to click, what happens, and where the feature stops being useful.</p>
+  <div class="facts">
+    <span><b>Beginner</b> sections 01–04</span>
+    <span><b>Editing</b> sections 05–13</span>
+    <span><b>Workflow</b> sections 14–18</span>
+  </div>
+</header>
+
+<div class="why">
+  <b>Truthful by design.</b> Some tabs are placeholders: <b>Edit</b> and <b>Release</b> do nothing yet, and they are not covered here. The <a href="design.html#limits">full list of gaps</a> is on the design page. These tutorials contain no screenshots yet, so controls are described by their names on screen.
+</div>
+
+<section id="install">
+<h2><span class="n">01</span>Install &amp; start</h2>
+<p>You need Python 3 and a terminal. There is nothing to compile.</p>
+<ol class="steps">
+<li><div>Get the code: <code>git clone https://github.com/sghosh37/vibepic.git</code> and open that folder in a terminal.</div></li>
+<li><div>Create a private Python environment and install the five packages. Windows PowerShell:
+<pre><code>py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt</code></pre>
+macOS / Linux:
+<pre><code>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt</code></pre></div></li>
+<li><div>Start it: <code>python run.py</code>. Your browser opens at <code>http://127.0.0.1:8756</code>. Leave the terminal window open; closing it stops vibepic.</div></li>
+<li><div>Stop it with <kbd>Ctrl</kbd>+<kbd>C</kbd> in that terminal.</div></li>
+</ol>
+<div class="why">Always activate <code>.venv</code> before starting. Installing into the wrong Python is the most common cause of "a package is missing". On Linux, tkinter may need <code>sudo apt install python3-tk</code> for the file dialogs.</div>
+<h3>Optional extras</h3>
+<div class="grid2">
+  <div class="box"><h4>AI command bar</h4><p>Install <a href="https://ollama.com">Ollama</a>, then run <code>ollama pull qwen2.5:7b</code>. It runs locally; no account or key. Without it, only the AI bar is unavailable.</p></div>
+  <div class="box"><h4>Tethered shooting</h4><p>Install <a href="https://digicamcontrol.com/">digiCamControl</a>, enable its web server, and connect a Canon camera. See <a href="#tether">tutorial 18</a>.</p></div>
+</div>
+</section>
+
+<section id="first-photo">
+<h2><span class="n">02</span>Open your first photo</h2>
+<ol class="steps">
+<li><div>Click the <b>Develop</b> tab.</div></li>
+<li><div>Click <b>Browse Photo</b> and pick a file. RAW files (<code>.arw .cr2 .cr3 .nef .dng .raf .orf .rw2</code>) and ordinary JPEG, PNG and TIFF files all work.</div></li>
+<li><div>The photo appears with all controls enabled. A RAW photo may take a few seconds on first open.</div></li>
+</ol>
+<div class="try"><div class="k">What was created</div>
+<p>Edits are saved <b>automatically</b>, with no save button. A photo opened this way gets a small file <code>&lt;photo&gt;.editstack.json</code> beside it holding your edit recipe. <b>Your original is never changed.</b> Delete that file and the photo is back to untouched.</p></div>
+<div class="why warn">Opening the same photo from the Library tab uses a different store (a per-folder catalog), so its edits are separate from the Browse Photo ones. Pick one route per photo.</div>
+</section>
+
+<section id="library">
+<h2><span class="n">03</span>Work from the Library</h2>
+<p>The Library is for sorting through a folder of RAW photos.</p>
+<ol class="steps">
+<li><div>Open the <b>Library</b> tab and click <b>Choose Folder</b>. Pick the folder that holds your shoot.</div></li>
+<li><div>Thumbnails of every RAW file, including those in sub-folders, appear. They load as you scroll and are cached, so the second visit is fast.</div></li>
+<li><div>Use the <b>Folders</b> tree on the left to show one sub-folder, or "All Photos" for everything. <b>Recent Folders</b> above it jump back to earlier folders; the small remove mark forgets one.</div></li>
+<li><div>Click a thumbnail. vibepic switches to the Develop tab with that photo open and its saved edits applied.</div></li>
+<li><div><b>Refresh</b> re-scans the folder if you added files.</div></li>
+</ol>
+<h3>Export every photo at once</h3>
+<ol class="steps">
+<li><div>Click <b>Export All</b> and choose a destination folder.</div></li>
+<li><div>vibepic renders every photo with its saved edits at full resolution into the same sub-folder layout. A progress bar with an estimated time left is shown.</div></li>
+<li><div>Output files are JPEG and keep the full original name with <code>.jpg</code> added, for example <code>IMG_0412.CR2.jpg</code>.</div></li>
+</ol>
+<div class="why warn"><b>Only RAW files are listed.</b> If a folder holds JPEGs, they will not show up here; open them with Browse Photo instead. When your camera saves RAW+JPEG pairs, the RAW is the one listed.</div>
+</section>
+
+<section id="basics">
+<h2><span class="n">04</span>The Develop screen</h2>
+<div class="tbl"><table>
+<tr><th>Area</th><th>What is there</th></tr>
+<tr><td>Top toolbar</td><td>Browse Photo, the photo's path, Undo and Redo, and <b>Change Metadata Location…</b> (moves where edits and settings are stored).</td></tr>
+<tr><td>Centre</td><td>The photo. Zoom and pan live here, with the zoom buttons bottom-right.</td></tr>
+<tr><td>Right panel</td><td>The histogram at the top, then collapsible groups: Light &amp; Color, Skin &amp; Lips, Masks, Presets &amp; Sync, History, Transform. Opening one closes the others.</td></tr>
+<tr><td>Bottom</td><td>The AI command bar, the list of AI edits, and the <b>Photo Info…</b> and <b>Export Photo</b> buttons.</td></tr>
+</table></div>
+<h3>Using any slider</h3>
+<ul>
+<li>Drag the slider, <b>or</b> type an exact number in the box beside it and press <kbd>Enter</kbd>.</li>
+<li><b>Click the slider's name</b> (for example "Exposure") to reset it to zero.</li>
+<li>Changes are sent after a short pause, so dragging stays smooth.</li>
+</ul>
+<h3>Zoom, pan and viewing aids</h3>
+<ul>
+<li><b>Scroll wheel</b> zooms toward the pointer (25 % to 500 %). Drag to pan once zoomed in. Click the percentage to reset.</li>
+<li><kbd>F</kbd> toggles full screen for the photo area.</li>
+<li><kbd>G</kbd> shows a rule-of-thirds grid for composition checks.</li>
+</ul>
+<p>Zoom is only a display change. It does not re-process anything.</p>
+</section>
+
+<section id="tone">
+<h2><span class="n">05</span>Light &amp; colour sliders</h2>
+<p>Open <b>Light &amp; Color</b> (it is open by default).</p>
+<div class="tbl"><table>
+<tr><th>Slider</th><th>Range</th><th>Use it to…</th></tr>
+<tr><td>Exposure</td><td>−3 to +3 stops</td><td>Make the whole photo brighter or darker. +1 doubles the light.</td></tr>
+<tr><td>Contrast</td><td>−100 to 100</td><td>Spread or squeeze tones around mid-grey.</td></tr>
+<tr><td>Shadows</td><td>−100 to 100</td><td>Lift (positive) or deepen (negative) the dark areas.</td></tr>
+<tr><td>Highlights</td><td>−100 to 100</td><td>Positive <em>recovers</em> bright areas by darkening them.</td></tr>
+<tr><td>Temp</td><td>−100 to 100</td><td>Cooler (blue) to warmer (orange).</td></tr>
+<tr><td>Tint</td><td>−100 to 100</td><td>Green to magenta.</td></tr>
+<tr><td>Saturation</td><td>−100 to 100</td><td>Colour strength for the whole photo.</td></tr>
+<tr><td>Sharpen</td><td>0 to 100</td><td>Crispen detail everywhere.</td></tr>
+<tr><td>Focus Sharpen</td><td>0 to 100</td><td>Sharpen only what is already in focus, leaving a soft background clean.</td></tr>
+</table></div>
+<div class="try"><div class="k">Try it · a safe first edit</div>
+<ol class="steps">
+<li><div>Set <b>Exposure</b> to about +0.5 to +1 if the photo is dark.</div></li>
+<li><div>Add a little <b>Contrast</b> (10–25).</div></li>
+<li><div>If bright areas look washed out, raise <b>Highlights</b> slowly.</div></li>
+<li><div>Hold <kbd>\</kbd> to compare with the original (<a href="#compare">tutorial 07</a>).</div></li>
+</ol></div>
+<div class="why warn"><b>Know the limits.</b> Exposure here multiplies the image values; it is not a true linear-light exposure change like a camera. Highlight recovery cannot invent detail in areas that were completely white in the file; it turns them grey. Sharpen uses a fixed small radius, so judge it at 100 % zoom.</div>
+</section>
+
+<section id="histogram">
+<h2><span class="n">06</span>Histogram &amp; clipping warnings</h2>
+<p>The graph at the top of the right panel shows how the tones in your photo are spread: dark on the left, bright on the right. Red, green and blue are drawn separately and the black outline is overall brightness. It updates after every edit.</p>
+<ul>
+<li><b>A pile against the right edge</b> means bright areas are being lost. A pile against the left edge means shadows are going black.</li>
+<li>The scale is compressed (square root) so a dark, low-key photo still shows its shape instead of one spike.</li>
+<li>Under the graph, <b>Crushed</b> is the share of pixels that are essentially black and <b>Blown</b> is the share that is essentially white.</li>
+</ul>
+<h3>Find the clipped areas</h3>
+<ol class="steps">
+<li><div>Click <b>Clipping</b> under the histogram, or press <kbd>J</kbd>.</div></li>
+<li><div><span class="tag bad">RED</span> marks blown highlights. <span class="tag a">BLUE</span> marks crushed black shadows. They follow the photo as you zoom and pan.</div></li>
+<li><div>Lower Exposure or raise Highlights until the red patches shrink, or aim a mask at just that spot (<a href="#masks">tutorial 10</a>).</div></li>
+<li><div>Press <kbd>J</kbd> again to hide the overlay.</div></li>
+</ol>
+<div class="why warn">The histogram describes the 8-bit preview on your screen, not the original sensor data. A deliberately dark, moody photo will always show a lot of "Crushed". That is not an error.</div>
+</section>
+
+<section id="compare">
+<h2><span class="n">07</span>Before / after</h2>
+<ol class="steps">
+<li><div><b>Press and hold</b> the <b>Before</b> button beside the zoom controls, or hold the <kbd>\</kbd> (backslash) key.</div></li>
+<li><div>The photo with <em>every edit switched off</em> appears, labelled BEFORE.</div></li>
+<li><div>Release, and your edited version returns. Nothing is changed or lost by looking.</div></li>
+</ol>
+<p>Because the original shows with crop and straightening off too, a heavily cropped photo can look quite different in size while you hold it. That is expected.</p>
+</section>
+
+<section id="denoise">
+<h2><span class="n">08</span>Noise reduction</h2>
+<p>Under <b>Light &amp; Color → Noise Reduction</b> there are two sliders.</p>
+<ul>
+<li><b>Luminance</b> softens brightness grain.</li>
+<li><b>Color</b> removes red/green/blue speckle but keeps colours crisp at edges.</li>
+</ul>
+<ol class="steps">
+<li><div>Zoom to <b>100 %</b> and look at a smooth area such as a wall or dark background.</div></li>
+<li><div>Raise <b>Color</b> first (often 30–60). It rarely costs detail.</div></li>
+<li><div>Raise <b>Luminance</b> until the grain is calm but fine detail (hair, leaves, edges) is still sharp. Too much makes things look waxy.</div></li>
+<li><div>Hold <kbd>\</kbd> to check you are not overdoing it.</div></li>
+</ol>
+<div class="why">Noise reduction always runs <em>first</em>, before your other edits, so brightening a dark photo afterwards does not amplify the grain.</div>
+<div class="why warn">Dragging the slider takes about half a second per update on a typical photo, so it can feel slightly laggy. Strength is scaled to the image size, so the preview should match the export, but check an export of an important photo.</div>
+</section>
+
+<section id="mixer">
+<h2><span class="n">09</span>Color Mixer</h2>
+<p>Lower down in <b>Light &amp; Color</b>. vibepic looks at the photo and lists only the colours that are really in it, drawn from eight: Red, Orange, Yellow, Green, Aqua, Blue, Purple, Magenta.</p>
+<ol class="steps">
+<li><div>Find the colour you want to change (a coloured swatch marks each).</div></li>
+<li><div><b>Saturation</b> makes that colour stronger or weaker. <b>Luminance</b> makes it lighter or darker. Other colours are barely affected.</div></li>
+</ol>
+<div class="try"><div class="k">Try it · make green leaves glow</div><p>Green → Saturation +30, Luminance +15. Then check the histogram's Blown percentage so you have not pushed them to white.</p></div>
+<p>The list is worked out once per photo, so it will not change as you edit. If a colour is not listed, it is not meaningfully present.</p>
+</section>
+
+<section id="masks">
+<h2><span class="n">10</span>Local edits with masks</h2>
+<p>A mask limits an edit to part of the picture. Open the <b>Masks</b> group, choose a shape, draw it, then adjust its sliders.</p>
+<div class="tbl"><table>
+<tr><th>Shape</th><th>How to draw</th><th>Good for</th></tr>
+<tr><td><b>Lasso</b></td><td>Click on the photo to start. Move the mouse to trace around the area. Click again to finish.</td><td>An irregular shape: a face, a blown patch, a window.</td></tr>
+<tr><td><b>Gradient</b></td><td>Drag a line across the photo, from where the effect should be weakest to where it should be strongest.</td><td>Darkening a sky, graduated filters.</td></tr>
+<tr><td><b>Radial</b></td><td>Drag a box; an oval is fitted inside it. Tick <b>Invert</b> to affect everything <em>outside</em> the oval.</td><td>Spotlight effect on a subject, or a vignette (inverted).</td></tr>
+</table></div>
+<p>Each mask has its own sliders: Exposure, Contrast, Shadows, Highlights, Temp, Tint, Saturation, Sharpen, Recover Shadows, plus its own Color Mixer. Hover over a mask in the list and its outline appears on the photo. Click its heading to expand or collapse it. <b>Remove</b> deletes it.</p>
+<div class="try"><div class="k">Try it · tame a blown highlight</div>
+<ol class="steps">
+<li><div>Press <kbd>J</kbd> to find the red (blown) spots.</div></li>
+<li><div>Masks → <b>Radial</b>, then drag a small box around one red spot.</div></li>
+<li><div>In the new mask, raise <b>Highlights</b> to about 70 and lower <b>Exposure</b> a little (−0.5).</div></li>
+<li><div>Hover the mask to see its edge. If it spills onto things you want to keep, redraw it smaller. Repeat for other spots.</div></li>
+</ol></div>
+<div class="why warn">If a spot is <em>completely</em> white in the original file, lowering it turns it flat grey; there is nothing to recover. The mask's edge softness is fixed (not adjustable in the panel). Shapes that are too small are rejected with a hint, so draw larger.</div>
+</section>
+
+<section id="skin">
+<h2><span class="n">11</span>Skin &amp; Lips</h2>
+<p>For portraits. Open <b>Skin &amp; Lips</b>; vibepic lists skin and lip regions it detected.</p>
+<ol class="steps">
+<li><div>Pick a region from the list.</div></li>
+<li><div>Adjust <b>Warmth</b>, <b>Tint</b>, <b>Brightness</b>, <b>Saturation</b> and <b>Strength</b>. Strength starts at 70 and controls how fully the change applies (click its name to reset to 70).</div></li>
+</ol>
+<div class="why warn">Detection is a lightweight colour-and-shape heuristic, not a face-recognition model. It can miss skin in strange light and can pick up skin-coloured objects. If a region looks wrong, ignore it, or use a Lasso mask instead.</div>
+</section>
+
+<section id="geometry">
+<h2><span class="n">12</span>Straighten, keystone &amp; crop</h2>
+<p>Open the <b>Transform</b> group.</p>
+<div class="tbl"><table>
+<tr><th>Slider</th><th>Does</th></tr>
+<tr><td>Vertical / Horizontal</td><td>Corrects converging lines (keystone), like tall buildings leaning in.</td></tr>
+<tr><td>Rotate</td><td>Straightens a tilted horizon, −45° to 45°.</td></tr>
+<tr><td>Aspect</td><td>Stretches width against height.</td></tr>
+<tr><td>Scale</td><td>Zooms in or out.</td></tr>
+<tr><td>X Offset / Y Offset</td><td>Moves the picture within the frame.</td></tr>
+</table></div>
+<p>The frame keeps its size, so rotating exposes black corners. Use <b>Crop</b> (Left, Right, Top, Bottom, up to 45 % each) to trim them away. All of these are ordinary edits that you can undo or reset.</p>
+</section>
+
+<section id="history">
+<h2><span class="n">13</span>History &amp; undo</h2>
+<ul>
+<li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redoes. The ↶ ↷ buttons in the toolbar do the same. (On a Mac use <kbd>Cmd</kbd>.)</li>
+<li>Open the <b>History</b> group to see <b>every</b> change with a name (for example "Exposure" or "Transform: Rotate") and a time. Click any line to jump back to that moment.</li>
+<li>Each past line has a remove option, except the current one.</li>
+<li>If you jump back and then make a new edit, the steps you jumped over are discarded.</li>
+<li>History keeps up to 200 entries and is saved, so it is still there after you restart vibepic.</li>
+</ul>
+<p>The typing boxes keep their own native undo, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> does not undo photo edits while the cursor is inside a number box.</p>
+</section>
+
+<section id="presets">
+<h2><span class="n">14</span>Copy, paste &amp; presets</h2>
+<h3>Apply one photo's look to another</h3>
+<ol class="steps">
+<li><div>Edit a photo until you like it. Open <b>Presets &amp; Sync</b>.</div></li>
+<li><div>Click <b>Copy</b> (or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>). A note shows how many edits were copied.</div></li>
+<li><div>Open another photo and click <b>Paste</b> (or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>).</div></li>
+</ol>
+<ul>
+<li>Pasted sliders overwrite the matching ones; masks and colour edits of the same kind are <em>replaced</em>, never doubled. Pasting twice is safe.</li>
+<li><b>Crop and straighten are not copied</b> unless you tick "Include crop &amp; straighten". Skin &amp; Lips edits are never copied.</li>
+<li>One paste is one history step, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it.</li>
+<li>The clipboard lasts until you close vibepic.</li>
+</ul>
+<h3>Save a look as a preset</h3>
+<ol class="steps">
+<li><div>Type a name ("Moody low-key") in the box and click <b>Save</b>.</div></li>
+<li><div>The preset appears in the list. On any photo, click <b>Apply</b>. Saving again with the same name overwrites it. The ✕ deletes it (after a confirmation).</div></li>
+</ol>
+<p>Presets are stored in <code>presets.json</code> in your data root, available to every folder.</p>
+<div class="why warn">This pastes to <em>the photo that is open</em>. There is no "apply to many photos at once" yet. Do it photo by photo, or use a preset on each.</div>
+</section>
+
+<section id="ai">
+<h2><span class="n">15</span>AI command bar</h2>
+<p><b>Set-up needed once:</b> Ollama running with a model pulled (see tutorial 01). Everything runs on your computer.</p>
+<ol class="steps">
+<li><div>With a photo open, type a request at the bottom: <code>make the yellow pop</code>, <code>a bit warmer</code>, <code>darker and more contrast</code>. Click <b>Ask</b>.</div></li>
+<li><div>Wait (a local model can take from seconds to a couple of minutes the first time).</div></li>
+<li><div>A <b>Proposed Edit</b> window lists exactly what would change. The photo previews the result <em>without</em> applying it.</div></li>
+<li><div>Click <b>Apply</b> to keep it, or <b>Discard</b> to drop it.</div></li>
+<li><div>Applied AI edits show in the list below the bar with your sentence. Each has a <b>remove</b> link.</div></li>
+</ol>
+<div class="why warn"><b>What it can and cannot do.</b> It can change exposure, white balance, contrast, saturation, one colour range, shadows/highlights, sharpen, focus sharpen and transform. It cannot do masks, noise reduction, crop, or "change the colour of the window glass" (no object detection). It sometimes misunderstands; the Discard button is there for that. If Ollama is not running, the bar tells you and the rest of vibepic works normally.</div>
+</section>
+
+<section id="export">
+<h2><span class="n">16</span>Export</h2>
+<ol class="steps">
+<li><div>Click <b>Export Photo</b> (bottom right).</div></li>
+<li><div><b>Format:</b> JPG, PNG, or TIFF 16-bit (full precision, for Photoshop or Lightroom).</div></li>
+<li><div><b>Size:</b> choose one.
+<ul>
+<li><b>Current size</b>: full resolution.</li>
+<li><b>Instagram</b> Square 1080×1080, Portrait 1080×1350, Landscape 1080×566, Story/Reel 1080×1920. These <em>fill</em> the exact size by centre-cropping.</li>
+<li><b>Print</b> 4×6, 5×7, 8×10, 11×14, 16×20 in, A4, A3, at 300 DPI. These <em>fit</em>: the whole photo is kept, never cropped and never enlarged beyond its own pixels.</li>
+<li><b>Custom exact size</b>: you give width and height; it fills by centre-crop.</li>
+</ul></div></li>
+<li><div>Optionally fill in <b>Owner</b>, <b>Copyright</b> and <b>Description</b>. They are written into the file's EXIF on supported 8-bit exports.</div></li>
+<li><div>Click <b>Export</b>, choose where to save, and watch the progress bar.</div></li>
+</ol>
+<p>Export renders from a fresh full-resolution decode of the original, applying every edit, so it can take several seconds for a large RAW.</p>
+<div class="why warn">16-bit TIFF files do not receive the copyright fields (a technical limit of the library used). Before sending important work, open an export and check sharpening and noise at 100 %: the preview is a smaller version and fine detail can differ slightly.</div>
+</section>
+
+<section id="info">
+<h2><span class="n">17</span>Photo Info (metadata)</h2>
+<ol class="steps">
+<li><div>Click <b>Photo Info…</b> at the bottom.</div></li>
+<li><div>You see every EXIF field in the file: camera, lens, exposure, date and more.</div></li>
+<li><div>For JPEG, TIFF and PNG files you can edit <b>Description</b>, <b>Artist</b> and <b>Copyright</b>, then click <b>Save</b>.</div></li>
+</ol>
+<div class="why warn">For RAW files the panel is read-only (a note says so). Only those three fields are editable, whatever the format. For RAW photos, set the Owner / Copyright in the Export dialog instead.</div>
+</section>
+
+<section id="tether">
+<h2><span class="n">18</span>Tethered shooting</h2>
+<p>Shoot from the computer and watch each frame arrive. Tested with a <b>Canon 1500D</b> only.</p>
+<ol class="steps">
+<li><div>Install digiCamControl and connect the camera by USB. <b>Open the digiCamControl window and leave it running</b>.</div></li>
+<li><div>In digiCamControl: <b>Settings → Webserver</b>, enable it (default port 5513).</div></li>
+<li><div>In vibepic open the <b>Tether</b> tab. The banner should read "Connected: &lt;camera serial&gt;" within a couple of seconds.</div></li>
+<li><div>Click <b>Choose Destination Folder</b> (works even before a camera is connected).</div></li>
+<li><div>Set ISO, Aperture, Shutter Speed, White Balance and Exposure Comp from the drop-downs. <b>Image Quality</b> chooses RAW or JPEG.</div></li>
+<li><div>Click the round <b>Capture</b> button, or press the camera's own shutter. The shot downloads to your folder and appears large.</div></li>
+<li><div>Older shots sit in <b>Recent Captures</b>. Clicking one only swaps the big preview. Press <b>Edit in Develop</b> to open it.</div></li>
+</ol>
+<p>The big preview zooms and pans like Develop's, and <kbd>G</kbd> shows the thirds grid. If the camera shoots RAW+JPEG, vibepic waits for and tracks the RAW file, which can arrive minutes after the JPEG.</p>
+<div class="why warn">If the banner never says Connected: check the webserver is enabled, that digiCamControl's own window is open, and that nothing else uses port 5513. Other camera brands are untested.</div>
+</section>
+
+<section id="recipes">
+<h2><span class="n">19</span>Worked examples</h2>
+<h3>A. Moody low-key plant photo from a dark RAW</h3>
+<ol class="steps">
+<li><div>Open the RAW. It looks nearly black: the camera exposed for the bright rim light.</div></li>
+<li><div>Noise Reduction first: <b>Color 50</b>, <b>Luminance 40</b>, checked at 100 %.</div></li>
+<li><div>Exposure <b>+1.5 to +2</b>. Stop while the background is still deep and the stems have shape.</div></li>
+<li><div>Press <kbd>J</kbd>. Tame bright rim streaks with a small <b>Radial</b> mask (Highlights 70, Exposure −0.6).</div></li>
+<li><div>Colour: Color Mixer → Green, Saturation +25 and Luminance +10 to make leaf tips glow.</div></li>
+<li><div>Hold <kbd>\</kbd> to check. Then use a <b>Radial</b> mask with <b>Invert</b> ticked and Exposure −0.7 as a gentle vignette.</div></li>
+<li><div>Export as JPG at Current size.</div></li>
+</ol>
+<h3>B. Give a whole shoot the same look</h3>
+<ol class="steps">
+<li><div>Edit one representative photo (Library → click it).</div></li>
+<li><div>Presets &amp; Sync → name it and <b>Save</b>.</div></li>
+<li><div>For every other photo: open it and click <b>Apply</b> on the preset, then fine-tune exposure if needed.</div></li>
+<li><div>When done, Library → <b>Export All</b>.</div></li>
+</ol>
+<h3>C. Rescue a tilted, converging building</h3>
+<ol class="steps">
+<li><div>Transform → <b>Rotate</b> until the horizon is level (turn on the grid with <kbd>G</kbd> to judge).</div></li>
+<li><div><b>Vertical</b> slider until the verticals look upright.</div></li>
+<li><div>Crop a few percent on each side to remove the black corners.</div></li>
+</ol>
+</section>
+
+<section id="keys">
+<h2><span class="n">20</span>Keyboard shortcuts</h2>
+<div class="tbl"><table>
+<tr><th>Keys</th><th>Action</th><th>Where</th></tr>
+<tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd></td><td>Undo</td><td>Develop</td></tr>
+<tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></td><td>Redo</td><td>Develop</td></tr>
+<tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd></td><td>Copy settings</td><td>Develop</td></tr>
+<tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd></td><td>Paste settings</td><td>Develop</td></tr>
+<tr><td><kbd>J</kbd></td><td>Show / hide clipping warnings</td><td>Develop</td></tr>
+<tr><td><kbd>\</kbd> (hold)</td><td>Show the original (before)</td><td>Develop</td></tr>
+<tr><td><kbd>G</kbd></td><td>Rule-of-thirds grid</td><td>Develop, Tether</td></tr>
+<tr><td><kbd>F</kbd></td><td>Full screen for the photo area</td><td>Develop</td></tr>
+<tr><td>Scroll wheel</td><td>Zoom toward pointer</td><td>Develop, Tether</td></tr>
+<tr><td>Drag</td><td>Pan when zoomed in</td><td>Develop, Tether</td></tr>
+</table></div>
+<p>Single-letter shortcuts are ignored while your cursor is inside a text or number box. A browser may use <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> for its own developer tools; the Copy and Paste buttons always work.</p>
+</section>
+
+<section id="trouble">
+<h2><span class="n">21</span>Troubleshooting</h2>
+<div class="tbl"><table>
+<tr><th>Problem</th><th>Try this</th></tr>
+<tr><td><code>python run.py</code> shows "ModuleNotFoundError"</td><td>The virtual environment is not active, or packages were installed into another Python. Activate <code>.venv</code> and run <code>python -m pip install -r requirements.txt</code>.</td></tr>
+<tr><td>Browser did not open</td><td>Go to <code>http://127.0.0.1:8756</code> yourself. If the port is busy, close the older vibepic window first.</td></tr>
+<tr><td>Library is empty</td><td>It lists RAW files only. For JPEG/PNG/TIFF, use Develop → Browse Photo.</td></tr>
+<tr><td>My edits are not there when I reopen a photo</td><td>You may have opened it by the other route (Browse Photo versus Library). Each keeps separate edits.</td></tr>
+<tr><td>The photo looks different after export</td><td>Compare at 100 %. Sharpening and noise differ slightly between the preview and the full-size render.</td></tr>
+<tr><td>AI bar says it cannot reach Ollama</td><td>Install Ollama, run <code>ollama pull qwen2.5:7b</code>, and make sure it is running. Everything else works without it.</td></tr>
+<tr><td>Tether banner stays unconnected</td><td>See tutorial 18: digiCamControl window open, webserver on, port 5513 free.</td></tr>
+<tr><td>Sliders feel laggy with Noise Reduction on</td><td>Expected: each update is processed on a large image. Set the denoise sliders last, or on a smaller zoom.</td></tr>
+<tr><td>Something else is broken</td><td>Please open an issue at <a href="https://github.com/sghosh37/vibepic/issues">github.com/sghosh37/vibepic/issues</a> with what you did and what you saw.</td></tr>
+</table></div>
+</section>
+
+<footer>
+vibepic · This page: <code>docs/tutorials.html</code> · Licensed under the GNU GPL v3 · Written from the interface on <code>main</code> as of 12 Dec 2026. Controls and names are quoted from the app; no screenshots yet.
+</footer>
+</main>
+</div>
+</body>
+</html>

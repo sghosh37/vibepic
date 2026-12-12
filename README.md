@@ -1,5 +1,7 @@
 # vibepic — RAW/photo editor
 
+**Documentation:** [About](https://sghosh37.github.io/vibepic/) · [Tutorials](https://sghosh37.github.io/vibepic/tutorials.html) · [Software design](https://sghosh37.github.io/vibepic/design.html)
+
 ## Run it
 
 No compilation or build step of any kind — the backend is pure Python stdlib
