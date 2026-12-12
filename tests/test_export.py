@@ -66,10 +66,8 @@ def check_16bit_tiff_export():
     img = np.zeros((100, 150, 3), dtype=np.float32)
     img[:, :] = (0.5, 0.25, 0.75)
 
-    # pass exif_overrides too - must NOT be applied (and must NOT corrupt the
-    # file) for a 16-bit export, since Pillow can't round-trip 3-channel
-    # 16-bit TIFF losslessly
-    save_image(img, out_path, exif_overrides={"ImageDescription": "should be skipped"}, bit_depth=16)
+    # details are added without re-saving the picture, so 16-bit data survives
+    save_image(img, out_path, exif_overrides={"ImageDescription": "kept"}, bit_depth=16)
 
     assert os.path.exists(out_path)
     reread = cv2.imread(out_path, cv2.IMREAD_UNCHANGED)
@@ -77,12 +75,11 @@ def check_16bit_tiff_export():
     assert reread.dtype == np.uint16, f"expected uint16 data, got {reread.dtype}"
     print(f"[4] 16-bit TIFF export writes real 16-bit data: dtype={reread.dtype}, shape={reread.shape}")
 
-    # sanity: an 8-bit export with the SAME exif_overrides still applies them
-    # normally (confirms the skip is 16-bit-specific, not a general regression)
+    # and the same for an 8-bit export
     jpg_path = os.path.join(TEST_DIR, "export_8bit_test.jpg")
     save_image(img, jpg_path, exif_overrides={"ImageDescription": "applied normally"}, bit_depth=8)
     assert os.path.exists(jpg_path)
-    print("[5] 8-bit export (unaffected by the 16-bit skip) still writes normally")
+    print("[5] 8-bit export with details writes normally")
 
 
 def check_bit_depth_extension_guard():
@@ -95,6 +92,21 @@ def check_bit_depth_extension_guard():
         raised = True
     assert raised, "bit_depth=16 with a non-TIFF extension should raise, not silently write a broken file"
     print("[6] bit_depth=16 with a non-.tif/.tiff path correctly raises instead of writing garbage")
+
+
+def check_print_size_follows_orientation():
+    import tempfile
+    from PIL import Image
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, (w, h), wanted in (("wide", (3000, 2000), (1800, 1200)), ("tall", (2000, 3000), (1200, 1800))):
+            source, out = os.path.join(tmp, name + ".jpg"), os.path.join(tmp, name + "_print.jpg")
+            Image.new("RGB", (w, h), (90, 90, 90)).save(source)
+            session = Session()
+            session.load(source)
+            session.export(out, target_size=(1200, 1800), target_mode="fit")  # the 4 x 6 preset
+            with Image.open(out) as exported:
+                assert exported.size == wanted, (name, exported.size)
+    print("[7] a print size turns to match a landscape or portrait photo")
 
 
 def check_session_export_dimensions_and_target_size():
@@ -337,6 +349,7 @@ def check_export_start_guards():
 
 def main():
     check_resize_to_fit()
+    check_print_size_follows_orientation()
     check_16bit_tiff_export()
     check_bit_depth_extension_guard()
     check_session_export_dimensions_and_target_size()

@@ -492,6 +492,12 @@
           <label><input type="radio" name="export-format" value="png" /> PNG</label>
           <label><input type="radio" name="export-format" value="tiff16" /> TIFF — 16-bit, Photoshop/Lightroom compatible</label>
         </div>
+        <div id="export-quality-row">
+          <label for="export-quality">JPG quality</label>
+          <input id="export-quality" type="range" min="50" max="100" step="1" value="95" />
+          <output id="export-quality-value">95</output>
+        </div>
+        <div class="export-note">Every export is tagged with the sRGB colour profile.</div>
       </div>
       <div>
         <div class="export-label">Size</div>
@@ -509,8 +515,26 @@
             <input id="export-custom-height" type="number" min="1" step="1" placeholder="1350" />
           </div>
         </div>
+        <div class="export-field" id="export-long-edge-field">
+          <label for="export-long-edge">Longest side px</label>
+          <input id="export-long-edge" type="number" min="1" step="1" value="2048" />
+        </div>
+        <div class="export-field">
+          <label for="export-dpi">DPI (for printing)</label>
+          <input id="export-dpi" type="number" min="1" max="4800" step="1" value="300" />
+        </div>
         <div id="export-size-note" class="export-note" style="display:none"></div>
-        <div class="export-note">Print sizes fit the whole photo. Instagram and custom sizes export exact pixels by center-cropping to the selected aspect ratio.</div>
+        <div class="export-note">Print sizes fit the whole photo and turn to match it. Instagram and custom sizes export exact pixels by center-cropping to the selected aspect ratio.</div>
+      </div>
+      <div>
+        <div class="export-label">Output Sharpening</div>
+        <select id="export-sharpen">
+          <option value="off">Off</option>
+          <option value="low">Low</option>
+          <option value="standard">Standard</option>
+          <option value="high">High</option>
+        </select>
+        <div class="export-note">For screen viewing, applied after resizing.</div>
       </div>
       <div>
         <div class="export-label">Copyright / Owner Details</div>
@@ -526,7 +550,9 @@
           <label for="export-description-input">Image description</label>
           <input id="export-description-input" type="text" placeholder="Optional caption or usage note" />
         </div>
-        <div class="export-note">These are written as standard EXIF details on supported 8-bit exports. Viewers can still zoom any image; fixed-size export limits the delivered pixel detail.</div>
+        <div class="export-note">These are written as standard EXIF details. Viewers can still zoom any image; fixed-size export limits the delivered pixel detail.</div>
+        <label class="export-check"><input type="checkbox" id="export-camera" checked /> Include camera details (camera, lens, exposure, date)</label>
+        <label class="export-check"><input type="checkbox" id="export-location" /> Include GPS location</label>
       </div>
     </div>
       <div id="export-actions">

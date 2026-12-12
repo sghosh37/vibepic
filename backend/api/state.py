@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 import cv2
 import numpy as np
 
-from backend.engine.decoder import load_image, is_raw, resize_to_fit, resize_to_fill, save_image
+from backend.engine.decoder import load_image, is_raw, resize_to_fit, resize_to_fill, save_image, sharpen_output
 from backend.engine.edit_stack import EditStack, EditOp, render_order
 from backend.engine.retouch import spot_removal
 from backend.engine import library, catalog, tether
@@ -1106,7 +1106,9 @@ class Session:
                target_size: tuple[int, int] | None = None,
                target_mode: str = "fit",
                metadata_overrides: dict | None = None,
-               progress_cb=None) -> None:
+               progress_cb=None, quality: int = 95, sharpen: str = "off",
+               camera_details: bool = True, keep_location: bool = False,
+               dpi: int | None = None) -> None:
         """progress_cb(pct, stage): optional - export_start below is what
         turns this into pollable job state; kept as a plain callback here so
         this method stays directly callable/testable synchronously (as every
@@ -1125,9 +1127,16 @@ class Session:
             if target_mode == "fill":
                 rendered = resize_to_fill(rendered, *target_size)
             else:
-                rendered = resize_to_fit(rendered, *target_size)
+                # A print size has no fixed way up: turn it to suit the photo,
+                # so a landscape shot on 4 x 6 fills 6 x 4.
+                box_w, box_h = target_size
+                height, width = rendered.shape[:2]
+                if (width > height) != (box_w > box_h):
+                    box_w, box_h = box_h, box_w
+                rendered = resize_to_fit(rendered, box_w, box_h)
             if progress_cb:
                 progress_cb(90, "Saving")
+        rendered = sharpen_output(rendered, sharpen)
         from backend.engine import metadata
         export_metadata = dict(self.stack.metadata_overrides)
         if metadata_overrides:
@@ -1135,12 +1144,16 @@ class Session:
                 k: v for k, v in metadata_overrides.items()
                 if k in metadata.EDITABLE_FIELDS and isinstance(v, str)
             })
-        save_image(rendered, out_path, exif_overrides=export_metadata, bit_depth=bit_depth)
+        save_image(rendered, out_path, exif_overrides=export_metadata, bit_depth=bit_depth,
+                   quality=min(100, max(1, int(quality))),
+                   source_path=self.stack.source_path if camera_details else None,
+                   keep_location=keep_location,
+                   dpi=min(4800, max(1, int(dpi))) if dpi else None)
 
     def export_start(self, out_path: str, bit_depth: int = 8,
                       target_size: tuple[int, int] | None = None,
                       target_mode: str = "fit",
-                      metadata_overrides: dict | None = None) -> dict:
+                      metadata_overrides: dict | None = None, **options) -> dict:
         """Kicks off a single-photo export on a background thread and
         returns immediately, mirroring export_library_start - a
         full-resolution RAW decode can take several seconds, and this
@@ -1165,7 +1178,7 @@ class Session:
             try:
                 self.export(out_path, bit_depth=bit_depth, target_size=target_size,
                             target_mode=target_mode, metadata_overrides=metadata_overrides,
-                            progress_cb=set_progress)
+                            progress_cb=set_progress, **options)
                 with self._lock:
                     self._export_job.update(status="done", done=100, current=None, path=out_path)
             except Exception as e:

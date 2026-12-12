@@ -117,6 +117,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 <ol class="steps">
 <li><div>Click <b>Export All</b> and choose a destination folder.</div></li>
 <li><div>vibepic renders every photo with its saved edits at full resolution into the same sub-folder layout. A progress bar with an estimated time left is shown.</div></li>
+<li><div>The files are tagged sRGB and keep the camera details of the originals, without their GPS location.</div></li>
 <li><div>Output files are JPEG and keep the full original name with <code>.jpg</code> added, for example <code>IMG_0412.CR2.jpg</code>.</div></li>
 </ol>
 <div class="why warn"><b>Only RAW files are listed.</b> If a folder holds JPEGs, they will not show up here; open them with Browse Photo instead. When your camera saves RAW+JPEG pairs, the RAW is the one listed.</div>
@@ -381,19 +382,23 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 <h2><span class="n">18</span>Export</h2>
 <ol class="steps">
 <li><div>Edit the photo in <b>Develop</b>, then open the <b>Release</b> tab. Exporting is done there, under <b>Digital</b>; it shows the photo that is open in Develop, with its edits.</div></li>
-<li><div><b>Format:</b> JPG, PNG, or TIFF 16-bit (full precision, for Photoshop or Lightroom).</div></li>
+<li><div><b>Format:</b> JPG, PNG, or TIFF 16-bit (full precision, for Photoshop or Lightroom). For JPG, <b>JPG quality</b> starts at 95; around 80 gives a much smaller file for the web. Every export is tagged with the sRGB colour profile, so other programs show the same colours.</div></li>
 <li><div><b>Size:</b> choose one.
 <ul>
 <li><b>Current size</b>: full resolution.</li>
+<li><b>Resize by longest side</b>: you give one number, for example 2048. The whole photo is kept at its own shape and is never enlarged.</li>
 <li><b>Instagram</b> Square 1080×1080, Portrait 1080×1350, Landscape 1080×566, Story/Reel 1080×1920. These <em>fill</em> the exact size by centre-cropping.</li>
-<li><b>Print</b> 4×6, 5×7, 8×10, 11×14, 16×20 in, A4, A3, at 300 DPI. These <em>fit</em>: the whole photo is kept, never cropped and never enlarged beyond its own pixels.</li>
+<li><b>Print</b> 4×6, 5×7, 8×10, 11×14, 16×20 in, A4, A3, at 300 DPI. These <em>fit</em>: the whole photo is kept, never cropped and never enlarged beyond its own pixels. The size turns to match the photo, so a landscape shot on 4×6 becomes 6×4.</li>
 <li><b>Custom exact size</b>: you give width and height; it fills by centre-crop.</li>
 </ul></div></li>
-<li><div>Optionally fill in <b>Owner</b>, <b>Copyright</b> and <b>Description</b>. They are written into the file's EXIF on supported 8-bit exports.</div></li>
+<li><div><b>DPI (for printing)</b>: recorded in the file so a print or layout program places the photo at the right size. Starts at 300 and is fixed at 300 for the print presets. It does not change the pixels; the note below shows the printed size (pixels ÷ DPI).</div></li>
+<li><div><b>Output sharpening</b>: Off, Low, Standard or High. Shrinking a photo softens it; this restores the crispness for screen viewing. Try Standard when you resize.</div></li>
+<li><div>Optionally fill in <b>Owner</b>, <b>Copyright</b> and <b>Description</b>. They are written into the file's EXIF.</div></li>
+<li><div><b>Include camera details</b> (on) carries over camera, lens, exposure and date. <b>Include GPS location</b> (off) adds where the photo was taken; leave it off unless you want viewers to know. Serial numbers are never copied.</div></li>
 <li><div>Click <b>Export</b>, choose where to save, and watch the progress bar.</div></li>
 </ol>
 <p>Export renders from a fresh full-resolution decode of the original, applying every edit, so it can take several seconds for a large RAW.</p>
-<div class="why warn">16-bit TIFF files do not receive the copyright fields (a technical limit of the library used). Before sending important work, open an export and check sharpening and noise at 100 %: the preview is a smaller version and fine detail can differ slightly.</div>
+<div class="why warn">Before sending important work, open an export and check sharpening and noise at 100 %: the preview is a smaller version and fine detail can differ slightly.</div>
 </section>
 
 <section id="info">

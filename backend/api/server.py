@@ -389,6 +389,11 @@ class Handler(BaseHTTPRequestHandler):
                     target_size=target_size,
                     target_mode=body.get("target_mode", "fit"),
                     metadata_overrides=body.get("metadata_overrides"),
+                    quality=body.get("quality", 95),
+                    sharpen=body.get("sharpen", "off"),
+                    camera_details=body.get("camera_details", True) is not False,
+                    keep_location=body.get("keep_location") is True,
+                    dpi=body.get("dpi"),
                 )
                 self._send_json(result)
 

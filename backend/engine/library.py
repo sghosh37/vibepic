@@ -214,7 +214,9 @@ def export_library(library_root: str, out_root: str, catalog: dict | None = None
             rendered = stack.render(max_dim=None)
             out_path = os.path.join(out_root, _output_relpath(rel_path))
             os.makedirs(os.path.dirname(out_path), exist_ok=True)
-            save_image(rendered, out_path, exif_overrides=stack.metadata_overrides)
+            from . import metadata  # deferred: avoids library<->metadata import cycle
+            save_image(rendered, out_path, source_path=abs_path,
+                       exif_overrides={**metadata.read_editable(abs_path), **stack.metadata_overrides})
             exported.append(rel_path)
         except Exception as e:
             failed.append({"path": rel_path, "error": str(e)})

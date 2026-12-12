@@ -10,6 +10,25 @@ import { registerOnReleaseTabActivated } from "../../core/tabs.js";
 const view = document.getElementById("release-digital");
 const preview = document.getElementById("export-preview");
 const sourceLabel = document.getElementById("export-source-name");
+const qualityRow = document.getElementById("export-quality-row");
+const qualityInput = document.getElementById("export-quality");
+const qualityValue = document.getElementById("export-quality-value");
+const longEdgeField = document.getElementById("export-long-edge-field");
+const longEdgeInput = document.getElementById("export-long-edge");
+const dpiInput = document.getElementById("export-dpi");
+let chosenDpi = dpiInput.value; // what you typed, kept while a print preset holds 300
+const sharpenSelect = document.getElementById("export-sharpen");
+const cameraBox = document.getElementById("export-camera");
+const locationBox = document.getElementById("export-location");
+
+qualityInput.addEventListener("input", () => { qualityValue.textContent = qualityInput.value; });
+document.querySelectorAll('input[name="export-format"]').forEach(radio =>
+  radio.addEventListener("change", () => { qualityRow.style.display = radio.value === "jpg" ? "flex" : "none"; }));
+// Location is part of the camera details, so it goes when they do.
+cameraBox.addEventListener("change", () => {
+  locationBox.disabled = !cameraBox.checked;
+  if (!cameraBox.checked) locationBox.checked = false;
+});
 
 const EXPORT_SIZE_PRESETS = [
   { label: "Instagram Square — 1:1, 1080 × 1080 px", w: 1080, h: 1080, mode: "fill" },
@@ -38,6 +57,10 @@ EXPORT_SIZE_PRESETS.forEach((size, i) => {
   opt.textContent = size.label;
   els.exportSizeSelect.appendChild(opt);
 });
+const longEdgeOpt = document.createElement("option");
+longEdgeOpt.value = "long";
+longEdgeOpt.textContent = "Resize by longest side...";
+els.exportSizeSelect.insertBefore(longEdgeOpt, els.exportSizeSelect.options[1]);
 const customOpt = document.createElement("option");
 customOpt.value = "custom";
 customOpt.textContent = "Custom exact size...";
@@ -46,6 +69,11 @@ els.exportSizeSelect.appendChild(customOpt);
 function selectedExportTarget() {
   const val = els.exportSizeSelect.value;
   if (val === "current") return { size: null, mode: "fit" };
+  if (val === "long") {
+    const edge = parseInt(longEdgeInput.value, 10);
+    if (!Number.isFinite(edge) || edge <= 0) throw new Error("Enter a valid length for the longest side.");
+    return { size: [edge, edge], mode: "fit" }; // fitting a square limits the longest side
+  }
   if (val === "custom") {
     const w = parseInt(els.exportCustomWidth.value, 10);
     const h = parseInt(els.exportCustomHeight.value, 10);
@@ -59,27 +87,55 @@ function selectedExportTarget() {
   return { size: [preset.w, preset.h], mode: preset.mode };
 }
 
+// The pixel size the export will really have (the server applies the same rules).
+function outputSize(target) {
+  const { width, height } = currentExportDims;
+  if (!target.size) return [width, height];
+  let [w, h] = target.size;
+  if (target.mode === "fill") return [w, h];
+  if ((width > height) !== (w > h)) [w, h] = [h, w]; // print sizes turn to suit the photo
+  const scale = Math.min(1, w / width, h / height);
+  return [Math.round(width * scale), Math.round(height * scale)];
+}
+
+function isPrintPreset() {
+  const val = els.exportSizeSelect.value;
+  return val.startsWith("preset:") && EXPORT_SIZE_PRESETS[Number(val.split(":")[1])].mode === "fit";
+}
+
+function selectedDpi() {
+  const dpi = parseInt(dpiInput.value, 10);
+  if (!Number.isFinite(dpi) || dpi < 1 || dpi > 4800) throw new Error("Enter a DPI between 1 and 4800.");
+  return dpi;
+}
+
 function updateExportSizeNote() {
   const val = els.exportSizeSelect.value;
   els.exportCustomSize.style.display = val === "custom" ? "grid" : "none";
-  if (val === "current" || !currentExportDims) {
-    els.exportSizeNote.style.display = "none";
-    return;
-  }
+  longEdgeField.style.display = val === "long" ? "flex" : "none";
+  // The print presets' pixel counts are worked out for 300 DPI.
+  dpiInput.disabled = isPrintPreset();
+  dpiInput.value = dpiInput.disabled ? "300" : chosenDpi;
+  els.exportSizeNote.style.display = "none";
+  if (!currentExportDims) return;
   try {
     const target = selectedExportTarget();
-    if (!target.size) return;
-    const [w, h] = target.size;
-    const modeText = target.mode === "fill" ? "Exact export; edges may be center-cropped to match this aspect ratio." : "Fits within this size and keeps the whole photo.";
-    els.exportSizeNote.textContent = `${w} × ${h} px. ${modeText}`;
+    const [w, h] = outputSize(target);
+    const dpi = selectedDpi();
+    const inches = n => (n / dpi).toFixed(1).replace(/\.0$/, "");
+    const cm = n => (n / dpi * 2.54).toFixed(1).replace(/\.0$/, "");
+    const shape = target.mode === "fill" ? "Edges may be center-cropped to match this shape." : "Keeps the whole photo and never enlarges it.";
+    els.exportSizeNote.textContent = `${w} × ${h} px. ${target.size ? shape + " " : ""}Prints at ${inches(w)} × ${inches(h)} in (${cm(w)} × ${cm(h)} cm) at ${dpi} DPI.`;
     els.exportSizeNote.style.display = "block";
   } catch (e) {
-    els.exportSizeNote.style.display = "none";
+    // a half-typed number: no note until it makes sense
   }
 }
 els.exportSizeSelect.addEventListener("change", updateExportSizeNote);
 els.exportCustomWidth.addEventListener("input", updateExportSizeNote);
 els.exportCustomHeight.addEventListener("input", updateExportSizeNote);
+longEdgeInput.addEventListener("input", updateExportSizeNote);
+dpiInput.addEventListener("input", () => { chosenDpi = dpiInput.value; updateExportSizeNote(); });
 
 function defaultCopyrightNotice(owner) {
   const trimmed = owner.trim();
@@ -151,9 +207,10 @@ els.exportConfirmBtn.addEventListener("click", async () => {
   const formatVal = document.querySelector('input[name="export-format"]:checked').value;
   const fmt = EXPORT_FORMATS[formatVal];
 
-  let target;
+  let target, dpi;
   try {
     target = selectedExportTarget();
+    dpi = selectedDpi();
   } catch (e) {
     alert(e.message);
     return;
@@ -178,6 +235,11 @@ els.exportConfirmBtn.addEventListener("click", async () => {
       target_size: target.size,
       target_mode: target.mode,
       metadata_overrides: collectExportMetadata(),
+      quality: parseInt(qualityInput.value, 10),
+      sharpen: sharpenSelect.value,
+      camera_details: cameraBox.checked,
+      keep_location: locationBox.checked,
+      dpi,
     });
     await pollJob("/api/export/progress", (job) => {
       // Rendering alone can be nearly the whole export's duration with no

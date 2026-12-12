@@ -19,7 +19,16 @@
     width: 380px; max-width: 50%; flex-shrink: 0; overflow-y: auto;
     background: var(--bg-panel); border-left: 1px solid var(--border);
   }
-  #export-actions { display: flex; gap: 8px; justify-content: flex-end; padding: 0 18px 18px; }
+  #export-actions {
+    display: flex; gap: 8px; justify-content: flex-end; padding: 12px 18px;
+    position: sticky; bottom: 0; background: var(--bg-panel); border-top: 1px solid var(--border);
+  }
+  #export-quality-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
+  #export-quality-row input { flex: 1; }
+  #export-quality-value { font-family: var(--font-mono); min-width: 26px; text-align: right; }
+  #export-long-edge-field { display: none; }
+  #export-sharpen { width: 100%; }
+  .export-check { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; }
   #export-empty {
     flex: 1; display: none; align-items: center; justify-content: center;
     color: var(--text-dim); font-size: 13px; text-align: center;

@@ -72,13 +72,19 @@ def load_image(path: str, half_size: bool = False) -> np.ndarray:
 
 
 def save_image(img: np.ndarray, path: str, quality: int = 95,
-               exif_overrides: dict | None = None, bit_depth: int = 8) -> None:
+               exif_overrides: dict | None = None, bit_depth: int = 8,
+               source_path: str | None = None, keep_location: bool = False,
+               dpi: int | None = None) -> None:
     """Save float32 RGB [0, 1] to a standard output format (jpg/png/tiff).
 
     bit_depth=16 is TIFF-only (Photoshop/Lightroom-compatible full-precision
     export) - the caller is responsible for pairing it with a .tif/.tiff path;
     this just asserts that pairing rather than silently writing a broken file.
+
+    source_path: the original photo, to carry its camera details (and, only
+    with keep_location, where it was taken) into the new file.
     """
+    from . import metadata  # deferred: avoids decoder<->metadata<->library import cycle
     ext = os.path.splitext(path)[1].lower()
     if bit_depth == 16:
         assert ext in (".tif", ".tiff"), f"bit_depth=16 requires a .tif/.tiff path, got {path}"
@@ -87,18 +93,28 @@ def save_image(img: np.ndarray, path: str, quality: int = 95,
         out = np.clip(img * 255.0, 0, 255).astype(np.uint8)
     bgr = cv2.cvtColor(out, cv2.COLOR_RGB2BGR)
     params = [cv2.IMWRITE_JPEG_QUALITY, quality] if ext in (".jpg", ".jpeg") else []
+    # Read before writing, in case the export replaces the original.
+    camera = metadata.read_camera_details(source_path, keep_location) if source_path else None
     ok = cv2.imwrite(path, bgr, params)
     if not ok:
         raise IOError(f"Failed to write image: {path}")
 
-    if exif_overrides and bit_depth != 16:
-        # Pillow has no native 3-channel 16-bit mode - round-tripping a 16-bit
-        # TIFF through metadata.apply_overrides (open/load/save via Pillow)
-        # would silently corrupt/truncate the pixel data, so metadata writes
-        # are skipped entirely for 16-bit exports.
-        from . import metadata  # deferred: avoids decoder<->metadata<->library import cycle
-        if metadata.is_metadata_editable(path):
-            metadata.apply_overrides(path, exif_overrides)
+    metadata.embed(path, exif_overrides, camera, dpi)
+
+
+_SHARPEN_AMOUNTS = {"low": 0.4, "standard": 0.7, "high": 1.1}
+
+
+def sharpen_output(img: np.ndarray, level: str) -> np.ndarray:
+    """Restore the crispness lost in downsizing. Applied to the finished,
+    resized picture, on brightness only so edges don't pick up colour fringes."""
+    amount = _SHARPEN_AMOUNTS.get(level)
+    if not amount:
+        return img
+    lum = img @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    detail = lum - cv2.GaussianBlur(lum, (0, 0), 0.7)
+    detail *= np.clip(np.abs(detail) / 0.01, 0.0, 1.0)  # leave faint grain alone
+    return np.clip(img + amount * detail[..., None], 0.0, 1.0)
 
 
 def resize_to_fit(img: np.ndarray, target_w: int, target_h: int) -> np.ndarray:
