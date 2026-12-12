@@ -49,7 +49,6 @@ export const els = {
   aiApplyBtn: document.getElementById("ai-apply-btn"),
   aiDiscardBtn: document.getElementById("ai-discard-btn"),
   aiOpsLog: document.getElementById("ai-ops-log"),
-  exportBtn: document.getElementById("export-btn"),
   sliders: Array.from(document.querySelectorAll(".slider-row")),
 
   metadataBtn: document.getElementById("metadata-btn"),
@@ -59,8 +58,6 @@ export const els = {
   metadataCloseBtn: document.getElementById("metadata-close-btn"),
   metadataSaveBtn: document.getElementById("metadata-save-btn"),
 
-  exportModal: document.getElementById("export-modal"),
-  exportCloseBtn: document.getElementById("export-close-btn"),
   exportConfirmBtn: document.getElementById("export-confirm-btn"),
   exportProgressTrack: document.getElementById("export-progress-track"),
   exportProgressFill: document.getElementById("export-progress-fill"),

@@ -20,11 +20,16 @@ const views = {
 };
 
 let onLibraryActivated = null;
+let onReleaseActivated = null;
 let onTetherActivated = null;
 let onTetherDeactivated = null;
 
 export function registerOnLibraryTabActivated(fn) {
   onLibraryActivated = fn;
+}
+
+export function registerOnReleaseTabActivated(fn) {
+  onReleaseActivated = fn;
 }
 
 // Tether status polling only matters while the user's actually looking at
@@ -39,6 +44,7 @@ export function switchTab(name) {
   tabButtons.forEach(b => b.classList.toggle("active", b.dataset.tab === name));
   Object.entries(views).forEach(([key, view]) => view.classList.toggle("active", key === name));
   if (name === "library" && onLibraryActivated) onLibraryActivated();
+  if (name === "release" && onReleaseActivated) onReleaseActivated();
   if (name === "tether" && onTetherActivated) onTetherActivated();
   if (wasTether && name !== "tether" && onTetherDeactivated) onTetherDeactivated();
 }

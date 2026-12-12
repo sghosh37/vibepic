@@ -1,9 +1,15 @@
 // Copyright (C) 2026 Suman Ghosh
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { els } from "./state.js";
+// Release > Digital: export the photo that is open in Develop, with its edits.
+import { state, els } from "../develop/state.js";
 import { API, post } from "../../core/api.js";
 import { pollJob } from "../../core/job-poll.js";
+import { registerOnReleaseTabActivated } from "../../core/tabs.js";
+
+const view = document.getElementById("release-digital");
+const preview = document.getElementById("export-preview");
+const sourceLabel = document.getElementById("export-source-name");
 
 const EXPORT_SIZE_PRESETS = [
   { label: "Instagram Square — 1:1, 1080 × 1080 px", w: 1080, h: 1080, mode: "fill" },
@@ -117,34 +123,41 @@ els.exportOwnerInput.addEventListener("input", () => {
   }
 });
 
-function closeExportModal() {
-  els.exportModal.classList.remove("open");
-}
-els.exportCloseBtn.addEventListener("click", closeExportModal);
-els.exportModal.addEventListener("click", e => { if (e.target === els.exportModal) closeExportModal(); });
+let preparedFor = null;
 
-els.exportBtn.addEventListener("click", async () => {
-  els.exportSizeSelect.value = "current";
-  els.exportCustomWidth.value = "";
-  els.exportCustomHeight.value = "";
-  els.exportCustomSize.style.display = "none";
-  els.exportSizeNote.style.display = "none";
+// Runs each time the tab is shown, so it follows the photo and its latest crop.
+registerOnReleaseTabActivated(async () => {
+  view.classList.toggle("empty", !state.loaded);
+  if (!state.loaded) { preparedFor = null; return; }
+  const path = els.pathLabel.textContent;
+  preview.src = els.previewImg.src;
+  sourceLabel.textContent = path.split(/[\\/]/).pop();
+  if (path !== preparedFor) { // keep what was typed while it is the same photo
+    preparedFor = path;
+    prefillExportMetadata();
+  }
+  currentExportDims = null;
   els.exportCurrentSize.textContent = "Current size: loading...";
-  els.exportModal.classList.add("open");
-  prefillExportMetadata();
   try {
     currentExportDims = await (await fetch(API + "/api/export/dimensions")).json();
     els.exportCurrentSize.textContent = `Current size: ${currentExportDims.width} × ${currentExportDims.height} px`;
   } catch (e) {
     els.exportCurrentSize.textContent = "Current size: unavailable";
   }
+  updateExportSizeNote();
 });
 
 els.exportConfirmBtn.addEventListener("click", async () => {
   const formatVal = document.querySelector('input[name="export-format"]:checked').value;
   const fmt = EXPORT_FORMATS[formatVal];
 
-  const target = selectedExportTarget();
+  let target;
+  try {
+    target = selectedExportTarget();
+  } catch (e) {
+    alert(e.message);
+    return;
+  }
 
   const sourceName = (els.pathLabel.textContent || "photo").split(/[\\/]/).pop();
   const baseName = sourceName.replace(/\.[^.]+$/, "") || "photo";
@@ -180,7 +193,6 @@ els.exportConfirmBtn.addEventListener("click", async () => {
       els.exportProgressLabel.textContent = job.current || "";
     });
 
-    closeExportModal();
     alert("Exported to " + path);
   } catch (e) {
     alert("Export failed: " + e.message);

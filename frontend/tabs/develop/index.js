@@ -26,7 +26,6 @@ registerGridTarget({
 import "./history.js";
 import "./transform-crop.js";
 import "./ai-command.js";
-import "./export-modal.js";
 import "./metadata-modal.js";
 import "./presets.js";
 import "./tone-curve.js";
@@ -36,7 +35,7 @@ import { syncBeforeOverlay } from "./compare.js";
 import { syncRangeOverlay } from "./masks/range-overlay.js";
 
 export function enableDevelopControls() {
-  [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn, els.lassoToolBtn, els.gradientToolBtn, els.radialToolBtn,
+  [els.aiInput, els.aiBtn, els.metadataBtn, els.lassoToolBtn, els.gradientToolBtn, els.radialToolBtn,
     document.getElementById("range-lum-tool-btn"), document.getElementById("range-color-tool-btn"),
     document.getElementById("spot-tool-btn"), document.getElementById("spot-clear-btn")].forEach(el => el.disabled = false);
   els.aiProposalModal.classList.remove("open");
@@ -291,7 +290,7 @@ export function resetDevelopState() {
   els.emptyState.style.display = "block";
   els.pathLabel.textContent = "No photo loaded";
   resetSkinState();
-  [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn].forEach(el => el.disabled = true);
+  [els.aiInput, els.aiBtn, els.metadataBtn].forEach(el => el.disabled = true);
   els.aiProposalModal.classList.remove("open");
   els.aiStatus.textContent = "";
   els.sliders.forEach(row => {

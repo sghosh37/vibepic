@@ -157,21 +157,6 @@
     background: transparent; border-top: 1px solid var(--border);
   }
 
-  #export-modal {
-    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35);
-    align-items: center; justify-content: center; z-index: 10;
-  }
-  #export-modal.open { display: flex; }
-  #export-panel {
-    background: var(--bg-panel); border: 1px solid var(--border); border-radius: 6px;
-    width: 420px; max-width: 90vw; display: flex; flex-direction: column;
-    box-shadow: 0 12px 48px rgba(0,0,0,0.25);
-  }
-  #export-panel header {
-    padding: 14px 18px; border-bottom: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  #export-panel header .title { font-weight: 700; font-size: 14px; }
   #export-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 18px; }
   .export-label {
     font-size: 10px; letter-spacing: 0.06em; color: var(--text-dim); text-transform: uppercase;
@@ -199,16 +184,12 @@
   #export-custom-size {
     display: none; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;
   }
-  #export-panel footer {
-    padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;
-    border-top: 1px solid var(--border);
-  }
   /* Real stage-by-stage percentage (see Session.export's progress_cb) - the
      same fill-width style as the library batch export's bar, EXCEPT while
      the Rendering stage is running: that single step can be nearly the
      whole export's duration with no way to subdivide it further, so a
      static bar sitting at 10% for many seconds just looks frozen. The
-     .indeterminate variant (toggled by export-modal.js off job.current)
+     .indeterminate variant (toggled by release/digital.js off job.current)
      swaps in a sweeping animation instead, honestly showing "still working,
      unknown how long" rather than implying a stalled, granular progress. */
   #export-progress-track {

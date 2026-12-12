@@ -1,10 +1,8 @@
 // Copyright (C) 2026 Suman Ghosh
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Release tab: Digital / Physical export sub-tabs. Both are placeholders for
-// now (mostly a reorganization of already-existing export code, deferred) -
-// this file just owns the sub-tab toggle. Split into release/digital.js and
-// release/physical.js when those actually get real functionality.
+// Release tab: this file owns the Digital / Physical sub-tab toggle. Digital
+// export lives in release/digital.js; Physical is still a placeholder.
 const subTabButtons = Array.from(document.querySelectorAll("#release-subtabs .tab-btn"));
 const subViews = {
   digital: document.getElementById("release-digital"),

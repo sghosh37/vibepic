@@ -428,7 +428,6 @@
 
   <footer>
     <button id="metadata-btn" disabled>Photo Info…</button>
-    <button id="export-btn" disabled>Export Photo</button>
   </footer>
 </div>
 
@@ -476,7 +475,65 @@
     <button class="tab-btn active" data-release-tab="digital">Digital</button>
     <button class="tab-btn" data-release-tab="physical">Physical</button>
   </div>
-  <div id="release-digital" class="placeholder">Advanced digital export options are coming soon.</div>
+  <div id="release-digital">
+    <div id="export-empty">Open a photo in Develop, then come here to export it.</div>
+    <div id="export-source">
+      <img id="export-preview" alt="The photo to be exported, with its edits" />
+      <div id="export-source-name"></div>
+    </div>
+    <div id="export-panel">
+      <div id="export-body">
+      <div>
+        <div class="export-label">Format</div>
+        <div class="export-radio-group">
+          <label><input type="radio" name="export-format" value="jpg" checked /> JPG</label>
+          <label><input type="radio" name="export-format" value="png" /> PNG</label>
+          <label><input type="radio" name="export-format" value="tiff16" /> TIFF — 16-bit, Photoshop/Lightroom compatible</label>
+        </div>
+      </div>
+      <div>
+        <div class="export-label">Size</div>
+        <div id="export-current-size">Current size: — × — px</div>
+        <select id="export-size-select">
+          <option value="current">Current size</option>
+        </select>
+        <div id="export-custom-size">
+          <div class="export-field">
+            <label for="export-custom-width">Width px</label>
+            <input id="export-custom-width" type="number" min="1" step="1" placeholder="1080" />
+          </div>
+          <div class="export-field">
+            <label for="export-custom-height">Height px</label>
+            <input id="export-custom-height" type="number" min="1" step="1" placeholder="1350" />
+          </div>
+        </div>
+        <div id="export-size-note" class="export-note" style="display:none"></div>
+        <div class="export-note">Print sizes fit the whole photo. Instagram and custom sizes export exact pixels by center-cropping to the selected aspect ratio.</div>
+      </div>
+      <div>
+        <div class="export-label">Copyright / Owner Details</div>
+        <div class="export-field">
+          <label for="export-owner-input">Owner / Artist</label>
+          <input id="export-owner-input" type="text" placeholder="Your name or studio" />
+        </div>
+        <div class="export-field">
+          <label for="export-copyright-input">Copyright notice</label>
+          <input id="export-copyright-input" type="text" placeholder="Copyright (c) 2026 Your Name. All rights reserved." />
+        </div>
+        <div class="export-field">
+          <label for="export-description-input">Image description</label>
+          <input id="export-description-input" type="text" placeholder="Optional caption or usage note" />
+        </div>
+        <div class="export-note">These are written as standard EXIF details on supported 8-bit exports. Viewers can still zoom any image; fixed-size export limits the delivered pixel detail.</div>
+      </div>
+    </div>
+      <div id="export-actions">
+        <div id="export-progress-track" style="display:none"><div id="export-progress-fill"></div></div>
+        <div id="export-progress-label"></div>
+        <button id="export-confirm-btn" class="primary">Export</button>
+      </div>
+    </div>
+  </div>
   <div id="release-physical" class="placeholder" style="display:none">Print-related settings are coming soon.</div>
 </div>
 
@@ -542,63 +599,5 @@
   </div>
 </div>
 
-<div id="export-modal">
-  <div id="export-panel">
-    <header>
-      <div class="title">Export Photo</div>
-      <button id="export-close-btn">Close</button>
-    </header>
-    <div id="export-body">
-      <div>
-        <div class="export-label">Format</div>
-        <div class="export-radio-group">
-          <label><input type="radio" name="export-format" value="jpg" checked /> JPG</label>
-          <label><input type="radio" name="export-format" value="png" /> PNG</label>
-          <label><input type="radio" name="export-format" value="tiff16" /> TIFF — 16-bit, Photoshop/Lightroom compatible</label>
-        </div>
-      </div>
-      <div>
-        <div class="export-label">Size</div>
-        <div id="export-current-size">Current size: — × — px</div>
-        <select id="export-size-select">
-          <option value="current">Current size</option>
-        </select>
-        <div id="export-custom-size">
-          <div class="export-field">
-            <label for="export-custom-width">Width px</label>
-            <input id="export-custom-width" type="number" min="1" step="1" placeholder="1080" />
-          </div>
-          <div class="export-field">
-            <label for="export-custom-height">Height px</label>
-            <input id="export-custom-height" type="number" min="1" step="1" placeholder="1350" />
-          </div>
-        </div>
-        <div id="export-size-note" class="export-note" style="display:none"></div>
-        <div class="export-note">Print sizes fit the whole photo. Instagram and custom sizes export exact pixels by center-cropping to the selected aspect ratio.</div>
-      </div>
-      <div>
-        <div class="export-label">Copyright / Owner Details</div>
-        <div class="export-field">
-          <label for="export-owner-input">Owner / Artist</label>
-          <input id="export-owner-input" type="text" placeholder="Your name or studio" />
-        </div>
-        <div class="export-field">
-          <label for="export-copyright-input">Copyright notice</label>
-          <input id="export-copyright-input" type="text" placeholder="Copyright (c) 2026 Your Name. All rights reserved." />
-        </div>
-        <div class="export-field">
-          <label for="export-description-input">Image description</label>
-          <input id="export-description-input" type="text" placeholder="Optional caption or usage note" />
-        </div>
-        <div class="export-note">These are written as standard EXIF details on supported 8-bit exports. Viewers can still zoom any image; fixed-size export limits the delivered pixel detail.</div>
-      </div>
-    </div>
-    <footer>
-      <div id="export-progress-track" style="display:none"><div id="export-progress-fill"></div></div>
-      <div id="export-progress-label"></div>
-      <button id="export-confirm-btn" class="primary">Export</button>
-    </footer>
-  </div>
-</div>
 </body>
 </html>

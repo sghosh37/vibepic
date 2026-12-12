@@ -67,13 +67,13 @@
 
 <section id="overview">
 <h2><span class="n">01</span>Overview</h2>
-<p>vibepic has five tabs. Four do real work (Library, Develop, Edit, Tether), although Edit so far has only one tool. Release is a placeholder. The heart of the program is the <b>Develop</b> tab and the <b>edit stack</b> behind it.</p>
+<p>vibepic has five tabs. Four do real work (Library, Develop, Edit, Tether), although Edit so far has only one tool. Release exports the finished photo; its print side is not built. The heart of the program is the <b>Develop</b> tab and the <b>edit stack</b> behind it.</p>
 <div class="tbl"><table>
 <tr><th>Tab</th><th>What it does</th><th>Status</th></tr>
 <tr><td>Library</td><td>Pick a folder of RAW photos, browse thumbnails and a folder tree, open a photo, export the whole folder.</td><td><span class="tag ok">WORKING</span></td></tr>
-<tr><td>Develop</td><td>Edit one photo: sliders, masks, colour, noise reduction, crop, history, presets, histogram, before/after, AI command bar, export.</td><td><span class="tag ok">WORKING</span></td></tr>
+<tr><td>Develop</td><td>Edit one photo: sliders, masks, colour, noise reduction, crop, history, presets, histogram, before/after, AI command bar.</td><td><span class="tag ok">WORKING</span></td></tr>
 <tr><td>Edit</td><td>Tools that combine several photos into a new one. Today: focus stacking and panorama. Juxtaposition, cutting and opacity blending are not built.</td><td><span class="tag warn">STACK AND PANORAMA ONLY</span></td></tr>
-<tr><td>Release</td><td>Intended for advanced digital and print export options.</td><td><span class="tag bad">PLACEHOLDER</span></td></tr>
+<tr><td>Release</td><td>Export the photo open in Develop (Digital). Print options (Physical) are a placeholder.</td><td><span class="tag warn">DIGITAL ONLY</span></td></tr>
 <tr><td>Tether</td><td>Shoot with a Canon camera connected to the computer and see each shot appear. Needs digiCamControl.</td><td><span class="tag warn">WORKING, ONE CAMERA TESTED</span></td></tr>
 </table></div>
 
@@ -86,7 +86,7 @@
     <rect class="box" x="30" y="60" width="210" height="44" rx="6"/><text x="135" y="87" text-anchor="middle" font-size="14">Library tab</text>
     <rect class="box" x="30" y="114" width="210" height="44" rx="6"/><text x="135" y="141" text-anchor="middle" font-size="14">Develop tab (panels)</text>
     <rect class="box" x="30" y="168" width="210" height="44" rx="6"/><text x="135" y="195" text-anchor="middle" font-size="14">Tether tab</text>
-    <rect class="box" x="30" y="222" width="210" height="44" rx="6"/><text x="135" y="249" text-anchor="middle" font-size="14">Edit tab · Release (stub)</text>
+    <rect class="box" x="30" y="222" width="210" height="44" rx="6"/><text x="135" y="249" text-anchor="middle" font-size="14">Edit tab · Release tab</text>
     <text x="135" y="296" text-anchor="middle" font-size="12" class="dim">zoom, pan, histogram, clipping,</text>
     <text x="135" y="313" text-anchor="middle" font-size="12" class="dim">before/after run only here</text>
     <path class="ar" d="M262 150 L338 150"/><path class="ar" d="M338 190 L262 190"/>
@@ -136,7 +136,7 @@
 <tr><td><code>frontend/</code></td><td><code>index.html</code>, <code>main.js</code>, <code>bootstrap.js</code>, <code>styles/*.css</code>, <code>core/*.js</code>, <code>tabs/*.js</code>, <code>tabs/develop/*.js</code>. No bundler, no npm.</td></tr>
 <tr><td><code>backend/engine/panorama.py</code></td><td>Stitches overlapping frames; runs through the same background job.</td></tr>
 <tr><td><code>backend/engine/retouch.py</code></td><td>Dehaze, spot removal, lens correction, and the shared guided filter.</td></tr>
-<tr><td><code>tests/</code></td><td>22 plain Python scripts. No test framework.</td></tr>
+<tr><td><code>tests/</code></td><td>23 plain Python scripts. No test framework.</td></tr>
 </table></div>
 <p>Dependencies (<code>requirements.txt</code>): <code>numpy</code>, <code>opencv-python-headless</code>, <code>rawpy</code>, <code>exifread</code>, <code>Pillow</code>. Native file dialogs use <code>osascript</code> on macOS and <code>tkinter</code> on Windows and Linux.</p>
 </section>
@@ -281,7 +281,7 @@
 <tr><td>Sizes</td><td>Fixed.</td><td>Current size; 4 Instagram sizes; 7 print sizes at 300 DPI; custom exact size.</td></tr>
 </table></div>
 <p><b>Fit vs fill.</b> Print sizes use <em>fit</em>: the whole photo, never cropped, never enlarged past its own resolution. Instagram and custom sizes use <em>fill</em>: scale to cover, then centre-crop to the exact pixel size (this can enlarge).</p>
-<p><b>Metadata on export.</b> Owner, copyright and description are written as EXIF on 8-bit exports only. 16-bit TIFF export skips metadata because Pillow cannot round-trip 3-channel 16-bit data without damaging pixels.</p>
+<p><b>Metadata on export.</b> Owner, copyright and description are written as EXIF on 8-bit exports only. 16-bit TIFF export skips metadata because Pillow cannot round-trip 3-channel 16-bit data without damaging pixels. In a JPEG the EXIF block is swapped in without re-encoding the picture, so adding details costs no quality. Camera details (lens, exposure, date) are not carried over, and no colour profile is embedded.</p>
 <div class="why warn"><b>Preview and export are not pixel-identical.</b> Some ops use fixed pixel sizes (sharpen's 2 px radius; focus detection) and RAW preview comes from a half-size decode, so fine detail such as sharpening and noise looks slightly different at full size. Noise reduction compensates for resolution (section 06a); sharpening does not. Judge sharpening and noise at 100 % zoom, and check an export.</div>
 </section>
 
@@ -433,7 +433,7 @@
 
 <section id="tests">
 <h2><span class="n">20</span>Tests</h2>
-<p>The 22 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, focus stacking, culling, recent photos, panorama, the tone curve, clarity, and dehaze, spot removal and lens correction. They run against a throwaway data folder, so your own settings and catalogs are not touched.</p>
+<p>The 23 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, focus stacking, culling, recent photos, panorama, the tone curve, clarity, and dehaze, spot removal and lens correction. They run against a throwaway data folder, so your own settings and catalogs are not touched.</p>
 <div class="why warn"><b>What is not tested.</b> There are no automated tests for the frontend (histogram, overlays, panels were checked by hand in a browser), no end-to-end tests, and no tests against a real camera or a real Ollama model.</div>
 </section>
 
@@ -443,7 +443,8 @@
 <div class="tbl"><table>
 <tr><th>Item</th><th>Status</th><th>Detail</th></tr>
 <tr><td>Edit tab beyond stacking</td><td><span class="tag bad">NOT BUILT</span></td><td>Juxtaposition, cutting and opacity blending need a multi-image layer model, which has not been designed.</td></tr>
-<tr><td>Release tab</td><td><span class="tag bad">NOT BUILT</span></td><td>Two placeholder sub-tabs (Digital, Physical). Real export lives in the Develop tab.</td></tr>
+<tr><td>Release: print</td><td><span class="tag bad">NOT BUILT</span></td><td>The Physical sub-tab is a placeholder.</td></tr>
+<tr><td>Release: digital</td><td><span class="tag warn">LIMIT</span></td><td>One photo at a time; fixed JPEG quality; no colour profile, output sharpening, export presets, watermark or file-size limit; camera metadata is not carried over.</td></tr>
 <tr><td>Object-aware recolour</td><td><span class="tag bad">NOT BUILT</span></td><td><code>recolor_masked</code> needs a segmentation mask; there is no segmentation model.</td></tr>
 <tr><td>Culling marks</td><td><span class="tag warn">LIMIT</span></td><td>Stored in vibepic's catalog only (no XMP), no bulk clear, previews show the camera's rendering.</td></tr>
 <tr><td>Focus stacking quality</td><td><span class="tag warn">NEW</span></td><td>Not yet validated on a real focus series; see the Focus stacking section for halos, ghosting and noise.</td></tr>
