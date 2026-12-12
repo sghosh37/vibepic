@@ -41,6 +41,7 @@
     <li><a href="#export">Export</a></li>
     <li><a href="#info">Photo Info</a></li>
     <li><a href="#tether">Tethered shooting</a></li>
+    <li><a href="#stacking">Focus stacking</a></li>
     <li><a href="#recipes">Worked examples</a></li>
     <li><a href="#keys">Keyboard shortcuts</a></li>
     <li><a href="#trouble">Troubleshooting</a></li>
@@ -55,12 +56,12 @@
   <div class="facts">
     <span><b>Beginner</b> sections 01–04</span>
     <span><b>Editing</b> sections 05–13</span>
-    <span><b>Workflow</b> sections 14–18</span>
+    <span><b>Workflow</b> sections 14–19</span>
   </div>
 </header>
 
 <div class="why">
-  <b>Truthful by design.</b> Some tabs are placeholders: <b>Edit</b> and <b>Release</b> do nothing yet, and they are not covered here. The <a href="design.html#limits">full list of gaps</a> is on the design page. These tutorials contain no screenshots yet, so controls are described by their names on screen.
+  <b>Truthful by design.</b> The <b>Release</b> tab is a placeholder and is not covered here. The <b>Edit</b> tab does one thing so far: focus stacking. The <a href="design.html#limits">full list of gaps</a> is on the design page. These tutorials contain no screenshots yet, so controls are described by their names on screen.
 </div>
 
 <section id="install">
@@ -360,8 +361,28 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 <div class="why warn">If the banner never says Connected: check the webserver is enabled, that digiCamControl's own window is open, and that nothing else uses port 5513. Other camera brands are untested.</div>
 </section>
 
+<section id="stacking">
+<h2><span class="n">19</span>Focus stacking</h2>
+<p>Close up, only a few millimetres may be sharp. Take several shots focused at different depths and merge them. Use it for plants, macro, products, or a near flower with far mountains. Skip it if the subject moves, or if one shot at f/8 is already sharp everywhere.</p>
+<h3>Shoot the series</h3>
+<ol class="steps">
+<li><div>Put the camera on a tripod. Use manual exposure, fixed ISO and fixed white balance.</div></li>
+<li><div>Focus on the nearest point you want sharp and shoot. Move focus a little farther and shoot again, until you reach the farthest point. Sharp zones should overlap; 5 to 15 frames is usually enough for a plant.</div></li>
+<li><div>Avoid bumping the camera: use a 2-second timer or the <a href="#tether">Tether</a> tab.</div></li>
+</ol>
+<h3>Stack it</h3>
+<ol class="steps">
+<li><div>Open the <b>Edit</b> tab and click <b>Choose Frames</b>. Select all the shots. Remove any you do not want with ✕.</div></li>
+<li><div>Leave <b>Align frames</b> ticked. For a quick trial with RAW files, tick <b>Half size (faster)</b>.</div></li>
+<li><div>Click <b>Focus Stack…</b> and choose where to save. The default is a 16-bit <code>.tif</code>. Source frames are never overwritten.</div></li>
+<li><div>When it finishes, press and hold <b>Hold: single frame</b> to compare with the middle shot.</div></li>
+<li><div>Click <b>Open in Develop</b> to edit the result. Apply noise reduction there if the merge looks grainy.</div></li>
+</ol>
+<div class="why warn">Look at 100 % for halos where near stems cross the background, and for doubled edges where something moved. The result has no camera EXIF and does not appear in the Library, which lists RAW files only. This feature is new and has not yet been validated on a real focus series.</div>
+</section>
+
 <section id="recipes">
-<h2><span class="n">19</span>Worked examples</h2>
+<h2><span class="n">20</span>Worked examples</h2>
 <h3>A. Moody low-key plant photo from a dark RAW</h3>
 <ol class="steps">
 <li><div>Open the RAW. It looks nearly black: the camera exposed for the bright rim light.</div></li>
@@ -388,7 +409,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="keys">
-<h2><span class="n">20</span>Keyboard shortcuts</h2>
+<h2><span class="n">21</span>Keyboard shortcuts</h2>
 <div class="tbl"><table>
 <tr><th>Keys</th><th>Action</th><th>Where</th></tr>
 <tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd></td><td>Undo</td><td>Develop</td></tr>
@@ -406,7 +427,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="trouble">
-<h2><span class="n">21</span>Troubleshooting</h2>
+<h2><span class="n">22</span>Troubleshooting</h2>
 <div class="tbl"><table>
 <tr><th>Problem</th><th>Try this</th></tr>
 <tr><td><code>python run.py</code> shows "ModuleNotFoundError"</td><td>The virtual environment is not active, or packages were installed into another Python. Activate <code>.venv</code> and run <code>python -m pip install -r requirements.txt</code>.</td></tr>

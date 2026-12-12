@@ -25,11 +25,14 @@ def is_raw(path: str) -> bool:
 
 
 def _load_standard_image(path: str) -> np.ndarray:
-    bgr = cv2.imread(path, cv2.IMREAD_COLOR)
+    # ANYDEPTH keeps 16-bit TIFF/PNG at 16 bits instead of truncating to 8.
+    bgr = cv2.imread(path, cv2.IMREAD_COLOR | cv2.IMREAD_ANYDEPTH)
     if bgr is None:
         raise FileNotFoundError(f"Could not read image: {path}")
     rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-    return (rgb.astype(np.float32) / 255.0)
+    if np.issubdtype(rgb.dtype, np.integer):
+        return rgb.astype(np.float32) / float(np.iinfo(rgb.dtype).max)
+    return np.clip(rgb.astype(np.float32), 0.0, 1.0)
 
 
 def load_image(path: str, half_size: bool = False) -> np.ndarray:

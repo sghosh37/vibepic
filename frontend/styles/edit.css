@@ -1,7 +1,21 @@
 /* Copyright (C) 2026 Suman Ghosh
    SPDX-License-Identifier: GPL-3.0-only */
 
-  #edit-view .placeholder {
-    flex: 1; display: flex; align-items: center; justify-content: center;
-    color: var(--text-dim); font-size: 13px; text-align: center;
-  }
+  #edit-view label.stack-option { font-size: 12px; color: var(--text-secondary); display: flex; gap: 5px; align-items: center; white-space: nowrap; }
+  #stack-progress { flex: 1; min-width: 120px; }
+  #stack-progress-track { height: 6px; background: var(--bg-elevated); border-radius: 3px; overflow: hidden; }
+  #stack-progress-fill { height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+  #stack-progress-label { font-size: 11px; color: var(--text-secondary); font-family: var(--font-mono); margin-top: 3px; }
+  #stack-body { flex: 1; min-height: 0; display: flex; }
+  #stack-sidebar { width: 230px; flex-shrink: 0; border-right: 1px solid var(--border); background: var(--bg-panel); display: flex; flex-direction: column; }
+  #stack-frame-count { padding: 10px 12px; font-size: 12px; color: var(--text-secondary); border-bottom: 1px solid var(--border); }
+  #stack-frame-list { overflow-y: auto; flex: 1; }
+  .stack-frame { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 12px; font-size: 12px; font-family: var(--font-mono); }
+  .stack-frame span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stack-frame button { padding: 1px 6px; font-size: 11px; }
+  #stack-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #stack-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #stack-preview { max-width: 100%; max-height: 100%; object-fit: contain; }
+  #stack-empty { color: var(--text-dim); font-size: 13px; text-align: center; max-width: 420px; line-height: 1.6; }
+  #stack-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; padding: 10px 18px; border-top: 1px solid var(--border); background: var(--bg-panel); }
+  #stack-info { flex: 1 1 260px; min-width: 0; font-size: 11px; font-family: var(--font-mono); color: var(--text-secondary); overflow-wrap: anywhere; }

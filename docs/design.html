@@ -36,6 +36,7 @@
     <li><a href="#presets">Copy, paste &amp; presets</a></li>
     <li><a href="#storage">Where data lives</a></li>
     <li><a href="#library">Library</a></li>
+    <li><a href="#stacking">Focus stacking</a></li>
     <li><a href="#frontend">Frontend</a></li>
     <li><a href="#ai">AI command bar</a></li>
     <li><a href="#tether">Tethering</a></li>
@@ -59,17 +60,17 @@
 </header>
 
 <div class="why">
-  <b>How to read this page.</b> It is written from the code on the <code>main</code> branch, and it states what the software does <em>and what it does not do</em>. Section 18 lists every known limit and every unfinished part. Nothing is left out to make the software look better.
+  <b>How to read this page.</b> It is written from the code on the <code>main</code> branch, and it states what the software does <em>and what it does not do</em>. Section 19 lists every known limit and every unfinished part. Nothing is left out to make the software look better.
 </div>
 
 <section id="overview">
 <h2><span class="n">01</span>Overview</h2>
-<p>vibepic has five tabs. Three do real work (Library, Develop, Tether). Two are placeholders (Edit, Release). The heart of the program is the <b>Develop</b> tab and the <b>edit stack</b> behind it.</p>
+<p>vibepic has five tabs. Four do real work (Library, Develop, Edit, Tether), although Edit so far has only one tool. Release is a placeholder. The heart of the program is the <b>Develop</b> tab and the <b>edit stack</b> behind it.</p>
 <div class="tbl"><table>
 <tr><th>Tab</th><th>What it does</th><th>Status</th></tr>
 <tr><td>Library</td><td>Pick a folder of RAW photos, browse thumbnails and a folder tree, open a photo, export the whole folder.</td><td><span class="tag ok">WORKING</span></td></tr>
 <tr><td>Develop</td><td>Edit one photo: sliders, masks, colour, noise reduction, crop, history, presets, histogram, before/after, AI command bar, export.</td><td><span class="tag ok">WORKING</span></td></tr>
-<tr><td>Edit</td><td>Intended for combining several images (juxtaposition, cutting, opacity blending).</td><td><span class="tag bad">PLACEHOLDER</span></td></tr>
+<tr><td>Edit</td><td>Tools that combine several photos into a new one. Today: focus stacking. Juxtaposition, cutting and opacity blending are not built.</td><td><span class="tag warn">FOCUS STACKING ONLY</span></td></tr>
 <tr><td>Release</td><td>Intended for advanced digital and print export options.</td><td><span class="tag bad">PLACEHOLDER</span></td></tr>
 <tr><td>Tether</td><td>Shoot with a Canon camera connected to the computer and see each shot appear. Needs digiCamControl.</td><td><span class="tag warn">WORKING, ONE CAMERA TESTED</span></td></tr>
 </table></div>
@@ -83,7 +84,7 @@
     <rect class="box" x="30" y="60" width="210" height="44" rx="6"/><text x="135" y="87" text-anchor="middle" font-size="14">Library tab</text>
     <rect class="box" x="30" y="114" width="210" height="44" rx="6"/><text x="135" y="141" text-anchor="middle" font-size="14">Develop tab (panels)</text>
     <rect class="box" x="30" y="168" width="210" height="44" rx="6"/><text x="135" y="195" text-anchor="middle" font-size="14">Tether tab</text>
-    <rect class="box" x="30" y="222" width="210" height="44" rx="6"/><text x="135" y="249" text-anchor="middle" font-size="14">Edit / Release (stubs)</text>
+    <rect class="box" x="30" y="222" width="210" height="44" rx="6"/><text x="135" y="249" text-anchor="middle" font-size="14">Edit tab · Release (stub)</text>
     <text x="135" y="296" text-anchor="middle" font-size="12" class="dim">zoom, pan, histogram, clipping,</text>
     <text x="135" y="313" text-anchor="middle" font-size="12" class="dim">before/after run only here</text>
     <path class="ar" d="M262 150 L338 150"/><path class="ar" d="M338 190 L262 190"/>
@@ -124,13 +125,14 @@
 <tr><td><code>backend/engine/ops.py</code></td><td>All edit functions. Pure: image in, image out.</td></tr>
 <tr><td><code>backend/engine/edit_stack.py</code></td><td>The ordered list of edits and the code that replays it.</td></tr>
 <tr><td><code>backend/engine/decoder.py</code></td><td>Reads RAW (rawpy) and JPEG/PNG/TIFF (OpenCV); writes JPG/PNG/TIFF.</td></tr>
+<tr><td><code>backend/engine/focus_stack.py</code>, <code>backend/api/stacking.py</code></td><td>Aligns and merges frames; runs the stacking job in the background.</td></tr>
 <tr><td><code>backend/engine/library.py</code>, <code>catalog.py</code></td><td>Folder scanning, thumbnails, "export all", and the per-folder edit catalog.</td></tr>
 <tr><td><code>backend/engine/metadata.py</code></td><td>Reads all EXIF; edits three fields.</td></tr>
 <tr><td><code>backend/engine/color_analysis.py</code>, <code>skin_analysis.py</code></td><td>Which colours are in the photo; where skin and lips are.</td></tr>
 <tr><td><code>backend/engine/ai_command.py</code></td><td>Turns a sentence into edits via a local Ollama model.</td></tr>
 <tr><td><code>backend/engine/tether.py</code></td><td>Client for digiCamControl's web API.</td></tr>
 <tr><td><code>frontend/</code></td><td><code>index.html</code>, <code>main.js</code>, <code>bootstrap.js</code>, <code>styles/*.css</code>, <code>core/*.js</code>, <code>tabs/*.js</code>, <code>tabs/develop/*.js</code>. No bundler, no npm.</td></tr>
-<tr><td><code>tests/</code></td><td>14 plain Python scripts. No test framework.</td></tr>
+<tr><td><code>tests/</code></td><td>15 plain Python scripts. No test framework.</td></tr>
 </table></div>
 <p>Dependencies (<code>requirements.txt</code>): <code>numpy</code>, <code>opencv-python-headless</code>, <code>rawpy</code>, <code>exifread</code>, <code>Pillow</code>. Native file dialogs use <code>osascript</code> on macOS and <code>tkinter</code> on Windows and Linux.</p>
 </section>
@@ -151,6 +153,7 @@
 <tr><td>AI command</td><td><code>POST /api/ai_command</code>, <code>/api/ai_command/confirm</code>, <code>/api/ai_command/reject</code></td></tr>
 <tr><td>Export</td><td><code>POST /api/export/start</code>, <code>/api/export/progress</code>, <code>/api/browse_save</code></td></tr>
 <tr><td>Library</td><td><code>POST /api/browse_folder</code>, <code>/api/library/load</code>, <code>/thumbnail</code>, <code>/open</code>, <code>/recent/remove</code>, <code>/export/start</code>, <code>/export/progress</code></td></tr>
+<tr><td>Focus stacking</td><td><code>POST /api/stack/browse</code>, <code>/start</code>, <code>/progress</code></td></tr>
 <tr><td>Metadata &amp; settings</td><td><code>POST /api/metadata/update</code>, <code>/api/settings/data_root</code></td></tr>
 <tr><td>Tether</td><td><code>POST /api/tether/status</code>, <code>/set_property</code>, <code>/set_destination</code>, <code>/capture</code>, <code>/check_new_capture</code></td></tr>
 </table></div>
@@ -162,7 +165,7 @@
 <h2><span class="n">04</span>The session</h2>
 <p><code>Session</code> (module-level singleton <code>session</code> in <code>state.py</code>) is the editor's memory for one photo at a time. This is a personal local tool, not a multi-user server, so one global object is the right size of solution.</p>
 <ul>
-<li><b>Decoded source.</b> On open, the photo is decoded once and kept in memory. For RAW files this uses <code>half_size=True</code>: each 2×2 block of sensor pixels is binned instead of fully demosaiced, so opening takes a fraction of the time at about half the linear resolution. JPEG/PNG/TIFF are decoded normally. The variable is named <code>_decoded_full</code> but, for RAW, it is the half-size decode.</li>
+<li><b>Decoded source.</b> On open, the photo is decoded once and kept in memory. For RAW files this uses <code>half_size=True</code>: each 2×2 block of sensor pixels is binned instead of fully demosaiced, so opening takes a fraction of the time at about half the linear resolution. JPEG/PNG/TIFF are decoded normally, and 16-bit TIFF or PNG keep their 16 bits. The variable is named <code>_decoded_full</code> but, for RAW, it is the half-size decode.</li>
 <li><b>The edit stack</b> (section 05), its <b>history</b> (section 10), the <b>pending AI proposal</b>, cached <b>skin regions</b>, and the <b>library context</b> (which library folder and which photo inside it, if opened from the Library tab).</li>
 <li><b>One lock.</b> A <code>threading.Lock</code> guards changes to the op list and history, because the server answers requests on several threads.</li>
 <li><b>Background jobs</b>: the single-photo export job, the library export job, and the tether capture state.</li>
@@ -322,8 +325,18 @@
 </ul>
 </section>
 
+<section id="stacking">
+<h2><span class="n">14</span>Focus stacking</h2>
+<p>Merges shots of one scene, each focused at a different depth, into a single new image. It does not use the edit stack: it reads the chosen frames, writes one file, and you edit that file in Develop like any other photo. Frames are ordered by file name, which for camera files is capture order.</p>
+<h3>1 · Align</h3>
+<p>Changing focus shifts and slightly rescales the picture ("focus breathing"). Each frame is registered to its neighbour with an affine fit (OpenCV ECC) on a grey copy at most 1200 px wide, heavily smoothed so that differences in fine detail do not bias the fit. The fits are chained back to the middle frame. Two starting guesses are tried (no movement, and a phase-correlation shift) and the better match is kept. A frame whose fit is not believable is named in the result line. Edges not covered by every frame are cropped off.</p>
+<h3>2 · Merge</h3>
+<p>Laplacian pyramid fusion. At every scale and position the detail is taken from whichever frame has the most local contrast there; the coarsest level is averaged. Frames are processed one at a time, so memory does not grow with the number of frames. As a guide, four 24-megapixel frames took about 17 seconds and under 3 GB of memory on the author's machine.</p>
+<div class="why warn"><b>Limits.</b> Halos can appear where a near object crosses a far background. Anything that moves between shots may ghost. Picking the most contrasty detail can strengthen noise. All frames must have the same pixel size. The output (16-bit TIFF, or 8-bit JPG/PNG) carries no camera EXIF. It has been tested with synthetic frames and frames derived from one real photo; <b>it has not yet been validated on a real focus series</b>, and the macOS file picker is untested.</div>
+</section>
+
 <section id="frontend">
-<h2><span class="n">14</span>Frontend</h2>
+<h2><span class="n">15</span>Frontend</h2>
 <p>One HTML page (<code>index.html</code>) with five views, plain CSS files and ES modules loaded from <code>main.js</code>. There is no framework, bundler or package manager.</p>
 <ul>
 <li><b>Shared state</b> lives in <code>tabs/develop/state.js</code>: the open photo's ops, the registry of DOM elements, and two functions every panel uses: <code>applyState(data)</code> (full refresh) and <code>applyLightweightUpdate(data)</code> (cheap refresh during slider drags). Panels register their own redraw function with <code>registerPanelRefresh</code>, so the main file never imports every panel (which would create circular imports).</li>
@@ -342,7 +355,7 @@
 </section>
 
 <section id="ai">
-<h2><span class="n">15</span>AI command bar</h2>
+<h2><span class="n">16</span>AI command bar</h2>
 <p>You type a sentence such as "make the yellow pop" or "brighter and a bit warmer". <code>ai_command.py</code> sends it to a <b>local</b> Ollama server (<code>http://localhost:11434</code>, model <code>qwen2.5:7b</code> unless <code>VIBEPIC_OLLAMA_MODEL</code> is set) using Ollama's tool-calling as <em>structured extraction</em>: the model is offered nine tools and returns which to call with which numbers. vibepic does not feed results back, so it is one request and one reply, not an agent loop. The request times out after 120 seconds.</p>
 <div class="tbl"><table>
 <tr><th>Tool offered to the model</th><th>Becomes op</th></tr>
@@ -360,7 +373,7 @@
 </section>
 
 <section id="tether">
-<h2><span class="n">16</span>Tethering</h2>
+<h2><span class="n">17</span>Tethering</h2>
 <p>vibepic does not talk to cameras directly. It drives <b>digiCamControl</b> through that program's built-in web server (default <code>http://127.0.0.1:5513</code>, overridable with <code>VIBEPIC_TETHER_HOST</code>). Requests use query strings such as <code>?slc=get&amp;param1=iso</code>, <code>?slc=set…</code>, <code>?slc=list…</code>, <code>?slc=capture</code>.</p>
 <ul>
 <li>The Tether tab polls status every 2 seconds, and only while it is the visible tab.</li>
@@ -371,21 +384,21 @@
 </section>
 
 <section id="tests">
-<h2><span class="n">17</span>Tests</h2>
-<p>The 14 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, and noise reduction.</p>
+<h2><span class="n">18</span>Tests</h2>
+<p>The 15 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, and focus stacking.</p>
 <div class="why warn"><b>What is not tested.</b> There are no automated tests for the frontend (histogram, overlays, panels were checked by hand in a browser), no end-to-end tests, and no tests against a real camera or a real Ollama model. The suite, when run, also resets the app's remembered "last opened photo" in your real data root. This is a known flaw in the tests.</div>
 </section>
 
 <section id="limits">
-<h2><span class="n">18</span>Known limits &amp; gaps</h2>
+<h2><span class="n">19</span>Known limits &amp; gaps</h2>
 <p>This is the complete list we know of. If you find one that is missing, please open an issue.</p>
 <div class="tbl"><table>
 <tr><th>Item</th><th>Status</th><th>Detail</th></tr>
-<tr><td>Edit tab</td><td><span class="tag bad">NOT BUILT</span></td><td>A placeholder with one line of text. A multi-image layer model is a different design from the single-photo edit stack and has not been done.</td></tr>
+<tr><td>Edit tab beyond stacking</td><td><span class="tag bad">NOT BUILT</span></td><td>Juxtaposition, cutting and opacity blending need a multi-image layer model, which has not been designed.</td></tr>
 <tr><td>Release tab</td><td><span class="tag bad">NOT BUILT</span></td><td>Two placeholder sub-tabs (Digital, Physical). Real export lives in the Develop tab.</td></tr>
 <tr><td>Object-aware recolour</td><td><span class="tag bad">NOT BUILT</span></td><td><code>recolor_masked</code> needs a segmentation mask; there is no segmentation model.</td></tr>
 <tr><td>Culling (rate, flag, reject, compare)</td><td><span class="tag bad">NOT BUILT</span></td><td>On the roadmap as high value.</td></tr>
-<tr><td>Focus stacking</td><td><span class="tag bad">NOT BUILT</span></td><td>Next planned feature.</td></tr>
+<tr><td>Focus stacking quality</td><td><span class="tag warn">NEW</span></td><td>Not yet validated on a real focus series; see the Focus stacking section for halos, ghosting and noise.</td></tr>
 <tr><td>Panorama, HDR merge</td><td><span class="tag bad">NOT BUILT</span></td><td>Ideas only.</td></tr>
 <tr><td>Tone curve, spot removal, lens correction, dehaze, clarity, range masks</td><td><span class="tag bad">NOT BUILT</span></td><td>Common in other editors; absent here.</td></tr>
 <tr><td>Library lists RAW only</td><td><span class="tag warn">BY DESIGN</span></td><td>JPEG/PNG/TIFF files are opened with Browse Photo, which uses a separate sidecar recipe.</td></tr>
@@ -404,7 +417,7 @@
 </section>
 
 <footer>
-vibepic · <code>run.py</code>, <code>backend/</code>, <code>frontend/</code>, <code>tests/</code>, <code>docs/</code> · This page: <code>docs/design.html</code> · Licensed under the GNU GPL v3 · Written from the code on <code>main</code> as of 12 Dec 2026 (histogram, before/after, copy/paste and presets, noise reduction).
+vibepic · <code>run.py</code>, <code>backend/</code>, <code>frontend/</code>, <code>tests/</code>, <code>docs/</code> · This page: <code>docs/design.html</code> · Licensed under the GNU GPL v3 · Written from the code on <code>main</code> as of 12 Dec 2026 (histogram, before/after, copy/paste and presets, noise reduction, focus stacking).
 </footer>
 </main>
 </div>

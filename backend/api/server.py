@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from backend.api.state import session
-from backend.api import app_state, presets
+from backend.api import app_state, presets, stacking
 from backend.engine import ai_command
 
 FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "frontend")
@@ -100,6 +100,36 @@ def open_native_file_dialog() -> str | None:
     )
     root.destroy()
     return path or None
+
+
+def open_native_files_dialog() -> list[str]:
+    """Native OS picker for several photos at once (focus stacking)."""
+    if IS_MACOS:
+        out = _run_osascript(
+            'set chosen to choose file with prompt "Choose frames to stack" with multiple selections allowed\n'
+            'set out to ""\n'
+            'repeat with f in chosen\n'
+            'set out to out & POSIX path of f & linefeed\n'
+            'end repeat\n'
+            'return out'
+        )
+        return [line for line in (out or "").splitlines() if line.strip()]
+
+    _fix_tcl_tk_env()
+    import tkinter as tk
+    from tkinter import filedialog
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    paths = filedialog.askopenfilenames(
+        title="Choose frames to stack",
+        filetypes=[
+            ("Photos", "*.arw *.cr2 *.cr3 *.nef *.dng *.raf *.orf *.rw2 *.jpg *.jpeg *.png *.tif *.tiff"),
+            ("All files", "*.*"),
+        ],
+    )
+    root.destroy()
+    return list(paths or [])
 
 
 def open_native_folder_dialog() -> str | None:
@@ -345,6 +375,18 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/browse_save":
                 path = open_native_save_dialog(body["default_ext"], body["initial_filename"])
                 self._send_json({"path": path})
+
+            elif self.path == "/api/stack/browse":
+                self._send_json({"paths": open_native_files_dialog()})
+
+            elif self.path == "/api/stack/start":
+                self._send_json(stacking.start(
+                    body["paths"], body["out_path"],
+                    align=bool(body.get("align", True)), half_size=bool(body.get("half_size", False)),
+                ))
+
+            elif self.path == "/api/stack/progress":
+                self._send_json({"job": stacking.progress()})
 
             elif self.path == "/api/browse_folder":
                 self._send_json({"path": open_native_folder_dialog()})

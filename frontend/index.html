@@ -320,7 +320,33 @@
 </div>
 
 <div id="edit-view" class="view">
-  <div class="placeholder">Multi-image editing (juxtaposition, cutting, opacity blending) is coming soon.</div>
+  <div class="view-toolbar">
+    <button class="primary" id="stack-choose-btn">Choose Frames</button>
+    <button id="stack-run-btn" disabled>Focus Stack…</button>
+    <label class="stack-option"><input type="checkbox" id="stack-align" checked> Align frames</label>
+    <label class="stack-option" title="RAW files only: decode at half resolution for a quick trial run"><input type="checkbox" id="stack-half"> Half size (faster)</label>
+    <div id="stack-progress" style="display:none">
+      <div id="stack-progress-track"><div id="stack-progress-fill"></div></div>
+      <div id="stack-progress-label"></div>
+    </div>
+  </div>
+  <div id="stack-body">
+    <div id="stack-sidebar">
+      <div id="stack-frame-count">No frames chosen</div>
+      <div id="stack-frame-list"></div>
+    </div>
+    <div id="stack-main">
+      <div id="stack-stage">
+        <div id="stack-empty">Focus stacking merges shots of the same scene, each focused at a different depth, into one sharp image. Choose two or more frames to begin.<br><br>Other multi-image tools (juxtaposition, cutting, opacity blending) are not built yet.</div>
+        <img id="stack-preview" alt="Focus stack result" style="display:none">
+      </div>
+      <div id="stack-footer">
+        <div id="stack-info"></div>
+        <button id="stack-compare-btn" disabled title="Hold to see the middle frame on its own">Hold: single frame</button>
+        <button class="primary" id="stack-open-btn" disabled>Open in Develop</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div id="release-view" class="view">
