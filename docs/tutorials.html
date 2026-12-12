@@ -189,6 +189,14 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 <li><div>Hold <kbd>\</kbd> to compare with the original (<a href="#compare">tutorial 08</a>).</div></li>
 </ol></div>
 <div class="why warn"><b>Know the limits.</b> Exposure here multiplies the image values; it is not a true linear-light exposure change like a camera. Highlight recovery cannot invent detail in areas that were completely white in the file; it turns them grey. Sharpen uses a fixed small radius, so judge it at 100 % zoom.</div>
+<h3>Tone curve</h3>
+<p>Under <b>Light</b>, the curve maps each input tone (left to right) to an output tone (bottom to top).</p>
+<ul>
+<li>Click to add a point and drag it. Double-click a point to remove it.</li>
+<li>Drag the two end points to set the black and white points.</li>
+<li><b>RGB</b> changes tone; <b>Red</b>, <b>Green</b> and <b>Blue</b> change colour. <b>Reset</b> straightens the selected curve only.</li>
+<li>A gentle S shape adds contrast. Raising the low end opens the shadows.</li>
+</ul>
 </section>
 
 <section id="histogram">

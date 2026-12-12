@@ -29,6 +29,7 @@ import "./ai-command.js";
 import "./export-modal.js";
 import "./metadata-modal.js";
 import "./presets.js";
+import "./tone-curve.js";
 import { syncClipOverlay } from "./histogram.js";
 import { syncBeforeOverlay } from "./compare.js";
 import { syncRangeOverlay } from "./masks/range-overlay.js";

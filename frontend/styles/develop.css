@@ -298,3 +298,13 @@
 .recent-photo img, .recent-photo .no-thumb { display: block; width: 100%; height: 90px; object-fit: contain; background: var(--bg-elevated); }
 .recent-photo span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-photo.current { border-color: var(--accent); }
+
+/* ---- tone curve ---- */
+#curve-channels { display: flex; gap: 4px; margin-bottom: 6px; }
+#curve-channels button { padding: 3px 8px; font-size: 11px; }
+#curve-channels button.active { border-color: var(--accent); color: var(--accent); }
+#curve-reset { margin-left: auto; }
+#curve-canvas {
+  display: block; width: 100%; max-width: 260px; aspect-ratio: 1; margin: 0 auto; cursor: crosshair; touch-action: none;
+  background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 4px;
+}

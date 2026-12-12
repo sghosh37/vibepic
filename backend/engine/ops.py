@@ -641,7 +641,67 @@ MASK_BUILDERS = {
 
 
 # Registry: maps op "type" string (used in sidecar JSON + Claude tool schema) to function
+CURVE_CHANNELS = ("red", "green", "blue")
+_LUT_SIZE = 65536
+
+
+def curve_points(points) -> list[tuple[float, float]]:
+    """Clamp to [0, 1], sort by input, keep one point per input. Fewer than two
+    usable points means "no curve"."""
+    cleaned: dict[float, float] = {}
+    for x, y in points or []:
+        cleaned[round(min(1.0, max(0.0, float(x))), 4)] = min(1.0, max(0.0, float(y)))
+    if len(cleaned) < 2:
+        return [(0.0, 0.0), (1.0, 1.0)]
+    return sorted(cleaned.items())
+
+
+def curve_values(points, x: np.ndarray) -> np.ndarray:
+    """Smooth curve through the points that never overshoots them (monotone
+    cubic, Fritsch-Carlson). Flat before the first and after the last point.
+    frontend/tabs/develop/tone-curve.js draws the same maths."""
+    px, py = (np.array(v, dtype=np.float64) for v in zip(*curve_points(points)))
+    h = np.diff(px)
+    d = np.diff(py) / h
+    m = np.concatenate([[d[0]], (d[:-1] + d[1:]) / 2.0, [d[-1]]])
+    m[1:-1][d[:-1] * d[1:] <= 0] = 0.0
+    for i in range(len(d)):
+        if d[i] == 0:
+            m[i] = m[i + 1] = 0.0
+            continue
+        a, b = m[i] / d[i], m[i + 1] / d[i]
+        length = a * a + b * b
+        if length > 9:
+            m[i] = 3 * a * d[i] / np.sqrt(length)
+            m[i + 1] = 3 * b * d[i] / np.sqrt(length)
+    i = np.clip(np.searchsorted(px, x, side="right") - 1, 0, len(h) - 1)
+    t = np.clip((x - px[i]) / h[i], 0.0, 1.0)
+    t2, t3 = t * t, t * t * t
+    y = ((2 * t3 - 3 * t2 + 1) * py[i] + (t3 - 2 * t2 + t) * h[i] * m[i]
+         + (-2 * t3 + 3 * t2) * py[i + 1] + (t3 - t2) * h[i] * m[i + 1])
+    return np.clip(y, 0.0, 1.0)
+
+
+def tone_curve(img: np.ndarray, rgb=None, red=None, green=None, blue=None) -> np.ndarray:
+    """Point curves. Each is a list of [input, output] pairs in [0, 1]; the rgb
+    curve is applied first, then the channel's own curve."""
+    identity = [(0.0, 0.0), (1.0, 1.0)]
+    master = curve_points(rgb)
+    channels = [curve_points(c) for c in (red, green, blue)]
+    if master == identity and all(c == identity for c in channels):
+        return img
+    x = np.linspace(0.0, 1.0, _LUT_SIZE)
+    base = x if master == identity else curve_values(master, x)
+    index = (np.clip(img, 0.0, 1.0) * (_LUT_SIZE - 1) + 0.5).astype(np.uint16)
+    out = np.empty_like(img)
+    for c, points in enumerate(channels):
+        lut = base if points == identity else curve_values(points, base)
+        out[..., c] = np.take(lut.astype(np.float32), index[..., c])
+    return out
+
+
 OP_REGISTRY = {
+    "tone_curve": tone_curve,
     "exposure": exposure,
     "white_balance": white_balance,
     "contrast": contrast,

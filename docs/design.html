@@ -135,7 +135,7 @@
 <tr><td><code>backend/engine/tether.py</code></td><td>Client for digiCamControl's web API.</td></tr>
 <tr><td><code>frontend/</code></td><td><code>index.html</code>, <code>main.js</code>, <code>bootstrap.js</code>, <code>styles/*.css</code>, <code>core/*.js</code>, <code>tabs/*.js</code>, <code>tabs/develop/*.js</code>. No bundler, no npm.</td></tr>
 <tr><td><code>backend/engine/panorama.py</code></td><td>Stitches overlapping frames; runs through the same background job.</td></tr>
-<tr><td><code>tests/</code></td><td>19 plain Python scripts. No test framework.</td></tr>
+<tr><td><code>tests/</code></td><td>20 plain Python scripts. No test framework.</td></tr>
 </table></div>
 <p>Dependencies (<code>requirements.txt</code>): <code>numpy</code>, <code>opencv-python-headless</code>, <code>rawpy</code>, <code>exifread</code>, <code>Pillow</code>. Native file dialogs use <code>osascript</code> on macOS and <code>tkinter</code> on Windows and Linux.</p>
 </section>
@@ -210,6 +210,7 @@
 <div class="tbl"><table>
 <tr><th>Op</th><th>Controls &amp; range</th><th>What it actually does</th></tr>
 <tr><td><code>exposure</code></td><td>stops −3…3</td><td>Multiplies every channel by <code>2^stops</code>, then clips to 0–1.</td></tr>
+<tr><td><code>tone_curve</code></td><td>rgb, red, green, blue: up to 16 points each in the editor</td><td>A monotone cubic curve through the points (no overshoot), applied by a 65536-entry table: the rgb curve first, then each channel's own. Flat beyond the first and last point. The editor draws the same maths.</td></tr>
 <tr><td><code>white_balance</code></td><td>temp −100…100, tint −100…100</td><td>Temp scales red by <code>1+0.3·t</code> and blue by <code>1−0.3·t</code>. Tint scales green by <code>1−0.2·g</code>. A simple channel gain, not a colour-temperature model.</td></tr>
 <tr><td><code>contrast</code></td><td>−100…100</td><td><code>(x − 0.5)·(1 + amount/100) + 0.5</code>. Pivots on mid grey.</td></tr>
 <tr><td><code>saturation</code></td><td>−100…100</td><td>Scales HSV saturation by <code>1 + amount/100</code>.</td></tr>
@@ -426,7 +427,7 @@
 
 <section id="tests">
 <h2><span class="n">20</span>Tests</h2>
-<p>The 19 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, focus stacking, culling, recent photos, and panorama. They run against a throwaway data folder, so your own settings and catalogs are not touched.</p>
+<p>The 20 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, focus stacking, culling, recent photos, and panorama. They run against a throwaway data folder, so your own settings and catalogs are not touched.</p>
 <div class="why warn"><b>What is not tested.</b> There are no automated tests for the frontend (histogram, overlays, panels were checked by hand in a browser), no end-to-end tests, and no tests against a real camera or a real Ollama model.</div>
 </section>
 
@@ -442,7 +443,7 @@
 <tr><td>Focus stacking quality</td><td><span class="tag warn">NEW</span></td><td>Not yet validated on a real focus series; see the Focus stacking section for halos, ghosting and noise.</td></tr>
 <tr><td>Panorama</td><td><span class="tag warn">LIMIT</span></td><td>No parallax correction, no vignetting or white balance matching, no manual control points.</td></tr>
 <tr><td>HDR merge</td><td><span class="tag bad">NOT BUILT</span></td><td>Idea only.</td></tr>
-<tr><td>Tone curve, spot removal, lens correction, dehaze, clarity</td><td><span class="tag bad">NOT BUILT</span></td><td>Common in other editors; absent here.</td></tr>
+<tr><td>Spot removal, lens correction, dehaze, clarity</td><td><span class="tag bad">NOT BUILT</span></td><td>Common in other editors; absent here.</td></tr>
 <tr><td>Library lists RAW only</td><td><span class="tag warn">BY DESIGN</span></td><td>JPEG/PNG/TIFF files are opened with Browse Photo, which uses a separate sidecar recipe.</td></tr>
 <tr><td>Colour maths is display-referred</td><td><span class="tag warn">LIMIT</span></td><td>See the note in section 06a. Results are repeatable but not Adobe-compatible.</td></tr>
 <tr><td>Preview ≠ export at fine detail</td><td><span class="tag warn">LIMIT</span></td><td>Half-size RAW decode and fixed-pixel sharpening (section 09).</td></tr>

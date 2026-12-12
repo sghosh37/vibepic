@@ -166,6 +166,18 @@
           </div>
 
           <div class="section">
+            <div class="section-label">Tone Curve</div>
+            <div id="curve-channels">
+              <button type="button" data-channel="rgb" class="active">RGB</button>
+              <button type="button" data-channel="red">Red</button>
+              <button type="button" data-channel="green">Green</button>
+              <button type="button" data-channel="blue">Blue</button>
+              <button type="button" id="curve-reset" title="Straighten the selected curve">Reset</button>
+            </div>
+            <canvas id="curve-canvas" width="480" height="480" title="Click to add a point, drag to move it, double-click a point to remove it"></canvas>
+          </div>
+
+          <div class="section">
             <div class="section-label">Color</div>
             <div class="slider-row" data-op="white_balance" data-param="temp_shift">
               <label>Temp</label>
