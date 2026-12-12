@@ -64,6 +64,32 @@ def prefer_raw_sibling(folder: str, filename: str, wait_s: float = 1.5) -> str:
         time.sleep(0.15)
 
 
+def _orient_embedded(bgr: np.ndarray, flip: int) -> np.ndarray:
+    """Rotate a camera's embedded preview to match the RAW's orientation flag
+    (LibRaw: 3 = 180, 5 = 90 counter-clockwise, 6 = 90 clockwise). A quarter
+    turn is skipped if the preview is already portrait."""
+    if flip == 3:
+        return cv2.rotate(bgr, cv2.ROTATE_180)
+    if flip in (5, 6) and bgr.shape[1] > bgr.shape[0]:
+        return cv2.rotate(bgr, cv2.ROTATE_90_COUNTERCLOCKWISE if flip == 5 else cv2.ROTATE_90_CLOCKWISE)
+    return bgr
+
+
+def preview_bytes(abs_path: str, max_dim: int | None = 2000) -> bytes:
+    """JPEG for culling: the preview the camera embedded in the RAW, so no
+    demosaic is needed. max_dim=None returns it at its own size. It shows the
+    camera's rendering, not vibepic edits."""
+    if max_dim is None and RAWPY_AVAILABLE:
+        try:
+            with rawpy.imread(abs_path) as raw:
+                thumb = raw.extract_thumb()
+                if thumb.format == rawpy.ThumbFormat.JPEG and raw.sizes.flip == 0:
+                    return bytes(thumb.data)  # already right: no re-encode
+        except rawpy.LibRawError:
+            pass
+    return thumbnail_bytes(abs_path, max_dim=max_dim or 100000)
+
+
 def thumbnail_bytes(abs_path: str, max_dim: int = 320) -> bytes:
     """Fast preview thumbnail as JPEG-encoded bytes."""
     ext = os.path.splitext(abs_path)[1].lower()
@@ -78,6 +104,7 @@ def thumbnail_bytes(abs_path: str, max_dim: int = 320) -> bytes:
                     if thumb.format == rawpy.ThumbFormat.JPEG:
                         arr = np.frombuffer(thumb.data, dtype=np.uint8)
                         bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+                        bgr = _orient_embedded(bgr, raw.sizes.flip)
                     elif thumb.format == rawpy.ThumbFormat.BITMAP:
                         bgr = cv2.cvtColor(thumb.data, cv2.COLOR_RGB2BGR)
                     else:
@@ -157,7 +184,7 @@ def _output_relpath(rel_path: str) -> str:
 
 
 def export_library(library_root: str, out_root: str, catalog: dict | None = None,
-                    progress_cb=None) -> dict:
+                    progress_cb=None, rel_paths: list[str] | None = None) -> dict:
     """catalog: the library's combined edit catalog (see catalog.py), if loaded.
     Library-opened photos persist their edits there, not to a sidecar - without
     this, bulk export would silently render stale/unedited versions of any photo
@@ -170,14 +197,15 @@ def export_library(library_root: str, out_root: str, catalog: dict | None = None
     threads/sessions/HTTP - state.py owns turning this into pollable state."""
     exported = []
     failed = []
-    rel_paths = scan_folder(library_root)
+    if rel_paths is None:
+        rel_paths = scan_folder(library_root)
     total = len(rel_paths)
 
     for i, rel_path in enumerate(rel_paths):
         abs_path = os.path.join(library_root, rel_path)
         try:
-            if catalog is not None and rel_path in catalog:
-                from . import catalog as catalog_mod  # deferred: avoids library<->catalog import cycle
+            from . import catalog as catalog_mod  # deferred: avoids library<->catalog import cycle
+            if catalog is not None and catalog_mod.has_edits(catalog, rel_path):
                 stack = EditStack(abs_path)
                 stack.ops = [EditOp(**o) for o in catalog_mod.get_ops(catalog, rel_path)]
                 stack.metadata_overrides = catalog_mod.get_metadata(catalog, rel_path)

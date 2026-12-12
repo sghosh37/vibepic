@@ -183,7 +183,7 @@ def check_export_library_start_and_progress_mocked():
     orig_export_library = library.export_library
     library.scan_folder = lambda root: ["a.cr2", "b.cr2", "c.cr2"]
 
-    def fake_export_library(library_root, out_root, catalog=None, progress_cb=None):
+    def fake_export_library(library_root, out_root, catalog=None, progress_cb=None, rel_paths=None):
         for i, name in enumerate(["a.cr2", "b.cr2", "c.cr2"]):
             time.sleep(0.05)  # simulated per-photo work - gives the poll a real chance to see "running"
             if progress_cb:
@@ -242,7 +242,7 @@ def check_export_library_start_guards():
     finish = threading.Event()
     library.scan_folder = lambda root: ["a.cr2"]
 
-    def slow_export_library(library_root, out_root, catalog=None, progress_cb=None):
+    def slow_export_library(library_root, out_root, catalog=None, progress_cb=None, rel_paths=None):
         started.set()
         finish.wait(timeout=3)
         return {"exported": ["a.cr2"], "failed": [], "total": 1}

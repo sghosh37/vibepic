@@ -17,7 +17,7 @@ import subprocess
 import sys
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
@@ -249,6 +249,15 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path == "/" or self.path == "/index.html":
                 self._serve_frontend()
+            elif self.path.startswith("/api/library/preview?"):
+                query = parse_qs(urlsplit(self.path).query)
+                body = session.get_library_preview(query["rel"][0], full=query.get("size") == ["full"])
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "private, max-age=600")
+                self.end_headers()
+                self.wfile.write(body)
             elif self.path == "/api/ops":
                 self._send_json(session.state_response())
             elif self.path == "/api/app_state":
@@ -405,12 +414,15 @@ class Handler(BaseHTTPRequestHandler):
                 thumb = session.get_thumbnail(body["rel_path"])
                 self._send_json({"thumb_b64": thumb})
 
+            elif self.path == "/api/library/cull":
+                self._send_json({"cull": session.set_cull(body["rel_path"], body["changes"])})
+
             elif self.path == "/api/library/open":
                 result = session.open_from_library(body["rel_path"])
                 self._send_json(result)
 
             elif self.path == "/api/library/export/start":
-                result = session.export_library_start(body["out_root"])
+                result = session.export_library_start(body["out_root"], body.get("rel_paths"))
                 self._send_json(result)
 
             elif self.path == "/api/library/export/progress":

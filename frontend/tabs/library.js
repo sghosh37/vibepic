@@ -9,6 +9,7 @@ import { state, els as developEls, applyState } from "./develop/state.js";
 import { enableDevelopControls } from "./develop/index.js";
 import { loadColorBands } from "./develop/color-mixer.js";
 import { loadSkinRegions } from "./develop/skin.js";
+import { openCullScreen, closeCullScreen, markLabel, matchesFilter } from "./cull.js";
 
 const els = {
   chooseFolderBtn: document.getElementById("choose-folder-btn"),
@@ -21,11 +22,15 @@ const els = {
   libraryGrid: document.getElementById("library-grid"),
   recentLibrariesList: document.getElementById("recent-libraries-list"),
   folderTree: document.getElementById("folder-tree"),
+  cullBtn: document.getElementById("cull-btn"),
+  cullFilter: document.getElementById("cull-filter"),
 };
 
 let currentLibraryRoot = null;
 let currentLibraryImages = [];
 let currentFolderFilter = null; // null = "All Photos"; otherwise an array of path segments
+let cullMarks = {}; // rel path -> { rating, flag }
+let shownImages = []; // what the grid holds now: folder filter, then mark filter
 
 let thumbObserver = null;
 
@@ -80,11 +85,44 @@ async function loadThumbnail(cell) {
   }
 }
 
-function renderLibraryGrid(images) {
+function paintMark(cell) {
+  const mark = cullMarks[cell.dataset.rel];
+  cell.classList.toggle("rejected", mark?.flag === "reject");
+  cell.querySelector(".mark").textContent = markLabel(mark);
+}
+
+async function openInDevelop(relPath) {
+  try {
+    const data = await post("/api/library/open", { rel_path: relPath });
+    developEls.pathLabel.textContent = data.source_path;
+    state.loaded = true;
+    applyState(data);
+    enableDevelopControls();
+    loadColorBands();
+    loadSkinRegions();
+    switchTab("develop");
+  } catch (e) {
+    alert("Couldn't open photo: " + e.message);
+  }
+}
+
+// Folder filter, then mark filter.
+function showImages() {
+  const inFolder = imagesUnderFolder(currentLibraryImages, currentFolderFilter);
+  const images = inFolder.filter(rel => matchesFilter(cullMarks[rel], els.cullFilter.value));
+  const filtered = els.cullFilter.value !== "all";
+  renderLibraryGrid(images, inFolder.length ? "No photos match this filter" : "No photos found in this folder");
+  els.cullBtn.disabled = images.length === 0;
+  els.exportLibraryBtn.textContent = filtered ? `Export Shown (${images.length})` : "Export All";
+  els.exportLibraryBtn.disabled = images.length === 0;
+}
+
+function renderLibraryGrid(images, emptyText) {
+  shownImages = images;
   els.libraryGrid.innerHTML = "";
   thumbQueue = []; // drop any still-pending requests for a folder/filter we've navigated away from
   if (!images || images.length === 0) {
-    els.libraryGrid.innerHTML = '<div id="library-empty">No photos found in this folder</div>';
+    els.libraryGrid.innerHTML = `<div id="library-empty">${emptyText}</div>`;
     return;
   }
   const observer = getThumbObserver();
@@ -93,21 +131,9 @@ function renderLibraryGrid(images) {
     cell.className = "thumb-cell";
     cell.dataset.rel = relPath;
     const name = relPath.split(/[\\/]/).pop();
-    cell.innerHTML = `<div class="thumb-img-wrap"><img loading="lazy" /></div><div class="name">${escapeHtml(name)}</div>`;
-    cell.addEventListener("click", async () => {
-      try {
-        const data = await post("/api/library/open", { rel_path: relPath });
-        developEls.pathLabel.textContent = data.source_path;
-        state.loaded = true;
-        applyState(data);
-        enableDevelopControls();
-        loadColorBands();
-        loadSkinRegions();
-        switchTab("develop");
-      } catch (e) {
-        alert("Couldn't open photo: " + e.message);
-      }
-    });
+    cell.innerHTML = `<div class="thumb-img-wrap"><img loading="lazy" /></div><div class="mark"></div><div class="name">${escapeHtml(name)}</div>`;
+    paintMark(cell);
+    cell.addEventListener("click", () => openInDevelop(relPath));
     els.libraryGrid.appendChild(cell);
     observer.observe(cell);
   });
@@ -147,7 +173,7 @@ function imagesUnderFolder(images, folderParts) {
 function selectFolder(parts) {
   currentFolderFilter = parts;
   renderFolderTree(buildFolderTree(currentLibraryImages));
-  renderLibraryGrid(imagesUnderFolder(currentLibraryImages, parts));
+  showImages();
 }
 
 function renderFolderTree(root) {
@@ -202,13 +228,26 @@ export async function loadLibraryFolder(path) {
   currentLibraryRoot = data.library_root;
   currentLibraryImages = data.images;
   currentFolderFilter = null;
+  cullMarks = data.cull || {};
+  els.cullFilter.value = "all";
+  els.cullFilter.disabled = false;
   els.libraryPathLabel.textContent = currentLibraryRoot;
   els.refreshLibraryBtn.disabled = false;
   els.exportLibraryBtn.disabled = false;
   renderFolderTree(buildFolderTree(currentLibraryImages));
   renderRecentLibraries(data.recent_libraries);
-  renderLibraryGrid(currentLibraryImages);
+  showImages();
 }
+
+els.cullFilter.addEventListener("change", () => { els.cullFilter.blur(); showImages(); });
+
+els.cullBtn.addEventListener("click", () => {
+  els.cullBtn.blur();
+  openCullScreen({
+    root: currentLibraryRoot, images: shownImages, marks: cullMarks,
+    onClose: showImages, onDevelop: openInDevelop,
+  });
+});
 
 els.chooseFolderBtn.addEventListener("click", async () => {
   els.chooseFolderBtn.disabled = true;
@@ -247,7 +286,8 @@ els.exportLibraryBtn.addEventListener("click", async () => {
     els.exportProgressFill.style.width = "0%";
     els.exportProgressLabel.textContent = "";
 
-    await post("/api/library/export/start", { out_root: outRoot });
+    const only = els.cullFilter.value === "all" ? null : shownImages;
+    await post("/api/library/export/start", { out_root: outRoot, rel_paths: only });
     const job = await pollJob("/api/library/export/progress", renderExportProgress);
 
     if (job.failed && job.failed.length > 0) {
@@ -258,9 +298,8 @@ els.exportLibraryBtn.addEventListener("click", async () => {
   } catch (e) {
     alert("Export failed: " + e.message);
   } finally {
-    els.exportLibraryBtn.disabled = false;
-    els.exportLibraryBtn.textContent = "Export All";
     els.exportProgress.style.display = "none";
+    showImages();
   }
 });
 
@@ -280,6 +319,11 @@ export function resetLibraryState() {
   currentLibraryRoot = null;
   currentLibraryImages = [];
   currentFolderFilter = null;
+  cullMarks = {};
+  shownImages = [];
+  closeCullScreen();
+  els.cullBtn.disabled = true;
+  els.cullFilter.disabled = true;
   els.libraryPathLabel.textContent = "No library folder loaded";
   els.libraryGrid.innerHTML = "";
   els.folderTree.innerHTML = "";

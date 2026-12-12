@@ -282,6 +282,9 @@ class Session:
         return {
             "library_root": self.library_root,
             "images": self._library_listing,
+            "cull": {rel: catalog.get_cull(self._catalog, rel)
+                     for rel in self._library_listing
+                     if isinstance(self._catalog.get(rel), dict) and "cull" in self._catalog[rel]},
             "recent_libraries": app_state.load_app_state().get("recent_libraries", []),
         }
 
@@ -289,6 +292,37 @@ class Session:
         if self.library_root is None:
             raise RuntimeError("No library folder loaded")
         return library.get_cached_thumbnail_b64(self.library_root, rel_path)
+
+    def _require_listed(self, rel_paths: list[str]) -> None:
+        """Only files found by the folder scan may be read or marked."""
+        if self.library_root is None or self._catalog is None:
+            raise RuntimeError("No library folder loaded")
+        listed = set(self._library_listing)
+        unknown = [r for r in rel_paths if r not in listed]
+        if unknown:
+            raise ValueError(f"Not in this library: {unknown[0]}")
+
+    def get_library_preview(self, rel_path: str, full: bool = False) -> bytes:
+        self._require_listed([rel_path])
+        return library.preview_bytes(os.path.join(self.library_root, rel_path), None if full else 2000)
+
+    def set_cull(self, rel_path: str, changes: dict) -> dict:
+        """changes may hold "rating" (0-5) and/or "flag" ("pick", "reject", None)."""
+        self._require_listed([rel_path])
+        with self._lock:
+            mark = catalog.get_cull(self._catalog, rel_path)
+            if "rating" in changes:
+                rating = changes["rating"]
+                if not isinstance(rating, int) or not 0 <= rating <= 5:
+                    raise ValueError("Rating must be 0 to 5")
+                mark["rating"] = rating
+            if "flag" in changes:
+                if changes["flag"] not in ("pick", "reject", None):
+                    raise ValueError("Flag must be pick, reject or empty")
+                mark["flag"] = changes["flag"]
+            catalog.set_cull(self._catalog, rel_path, mark["rating"], mark["flag"])
+            catalog.save_catalog(app_state.get_data_root(), self.library_root, self._catalog)
+        return mark
 
     def open_from_library(self, rel_path: str) -> dict:
         if self.library_root is None or self._catalog is None:
@@ -308,7 +342,7 @@ class Session:
         app_state.save_app_state(last_image=abs_path)
         return self.state_response()
 
-    def export_library_start(self, out_root: str) -> dict:
+    def export_library_start(self, out_root: str, only: list[str] | None = None) -> dict:
         """Kicks off a library export on a background thread and returns
         immediately - a full-resolution RAW decode+save per photo can take
         seconds, so blocking the request until every photo finishes (the old
@@ -319,7 +353,11 @@ class Session:
         if self._library_export_job is not None and self._library_export_job["status"] == "running":
             raise RuntimeError("A library export is already in progress")
 
-        rel_paths = library.scan_folder(self.library_root)
+        if only is None:
+            rel_paths = library.scan_folder(self.library_root)
+        else:
+            self._require_listed(only)
+            rel_paths = list(only)
         self._library_export_job = {
             "status": "running", "total": len(rel_paths), "done": 0, "current": None,
             "exported": [], "failed": [], "started_at": time.monotonic(),
@@ -343,7 +381,7 @@ class Session:
         def run():
             try:
                 result = library.export_library(library_root, out_dir, catalog=catalog_snapshot,
-                                                  progress_cb=progress_cb)
+                                                  progress_cb=progress_cb, rel_paths=rel_paths)
                 with self._lock:
                     self._library_export_job.update(status="done", current=None, **result)
             except Exception as e:

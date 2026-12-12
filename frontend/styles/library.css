@@ -72,3 +72,25 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 
+
+  /* ---- culling ---- */
+  .thumb-cell { position: relative; }
+  .thumb-cell .mark {
+    position: absolute; top: 5px; left: 5px; padding: 1px 6px; border-radius: 3px; font-size: 11px;
+    background: rgba(0,0,0,0.65); color: #fff;
+  }
+  .thumb-cell .mark:empty { display: none; }
+  .thumb-cell.rejected img { opacity: 0.35; }
+  #cull-screen { position: fixed; inset: 0; z-index: 50; background: #141414; color: #ddd; display: flex; flex-direction: column; }
+  #cull-screen button { background: #2a2a2a; color: #eee; border-color: #3d3d3d; }
+  #cull-screen button.active { background: var(--accent); border-color: var(--accent); }
+  #cull-bar, #cull-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 14px; font-size: 12px; }
+  #cull-actions { justify-content: center; }
+  .cull-gap { width: 14px; }
+  #cull-stage { flex: 1; min-height: 0; display: flex; gap: 6px; padding: 0 6px; }
+  .cull-pane { flex: 1; min-width: 0; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; border: 2px solid transparent; }
+  #cull-stage.comparing .cull-pane.focused { border-color: var(--accent); }
+  .cull-pane img { max-width: 100%; max-height: 100%; cursor: zoom-in; }
+  #cull-stage.zoomed img { cursor: zoom-out; }
+  .cull-caption { position: absolute; left: 8px; bottom: 8px; padding: 3px 9px; border-radius: 3px; background: rgba(0,0,0,0.7); font: 12px var(--font-mono); pointer-events: none; }
+  #cull-help { padding: 0 14px 8px; font-size: 11px; color: #8a8a8a; text-align: center; }

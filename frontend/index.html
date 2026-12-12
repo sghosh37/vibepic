@@ -31,6 +31,19 @@
     <button class="primary" id="choose-folder-btn">Choose Folder</button>
     <button id="refresh-library-btn" disabled>Refresh</button>
     <button id="export-library-btn" disabled>Export All</button>
+    <button id="cull-btn" disabled title="Rate, pick and reject photos full screen">Cull</button>
+    <select id="cull-filter" disabled title="Show only photos with these marks">
+      <option value="all">All photos</option>
+      <option value="pick">Picks</option>
+      <option value="not-reject">Hide rejected</option>
+      <option value="reject">Rejected</option>
+      <option value="unmarked">Unmarked</option>
+      <option value="1">★ 1 or more</option>
+      <option value="2">★ 2 or more</option>
+      <option value="3">★ 3 or more</option>
+      <option value="4">★ 4 or more</option>
+      <option value="5">★ 5</option>
+    </select>
     <div id="library-export-progress" style="display:none">
       <div id="library-export-progress-track"><div id="library-export-progress-fill"></div></div>
       <div id="library-export-progress-label"></div>
@@ -46,6 +59,33 @@
     </div>
     <div id="library-grid"></div>
   </div>
+</div>
+
+<div id="cull-screen" style="display:none">
+  <div id="cull-bar">
+    <span id="cull-count"></span>
+    <label><input type="checkbox" id="cull-advance" checked /> Move on after marking</label>
+    <span class="toolbar-spacer"></span>
+    <button id="cull-compare-btn" title="Compare two photos side by side (C)">Compare</button>
+    <button id="cull-zoom-btn" title="View at 100% (Z or click the photo)">100%</button>
+    <button id="cull-develop-btn" title="Open in Develop (Enter)">Develop</button>
+    <button id="cull-close-btn" title="Back to the Library (Esc)">Close</button>
+  </div>
+  <div id="cull-stage">
+    <div class="cull-pane" data-side="0"><img draggable="false" alt="" /><div class="cull-caption"></div></div>
+    <div class="cull-pane" data-side="1" style="display:none"><img draggable="false" alt="" /><div class="cull-caption"></div></div>
+  </div>
+  <div id="cull-actions">
+    <button id="cull-prev-btn" title="Previous (←)">‹</button>
+    <button data-flag="pick" title="Pick (P)">✓ Pick</button>
+    <button data-flag="reject" title="Reject (X)">✕ Reject</button>
+    <button data-flag="" title="Remove flag (U)">Unflag</button>
+    <span class="cull-gap"></span>
+    <button data-rating="1">★1</button><button data-rating="2">★2</button><button data-rating="3">★3</button><button data-rating="4">★4</button><button data-rating="5">★5</button>
+    <button data-rating="0" title="Clear stars (0)">No ★</button>
+    <button id="cull-next-btn" title="Next (→)">›</button>
+  </div>
+  <div id="cull-help">← → move · 1–5 stars · 0 clear · P pick · X reject · U unflag · Z zoom · C compare · Tab switch side · Enter develop · Esc close. Shows the camera's preview, not your edits. Files are never deleted.</div>
 </div>
 
 <div id="develop-view" class="view">
