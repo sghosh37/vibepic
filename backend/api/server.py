@@ -397,6 +397,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(stacking.start(
                     body["paths"], body["out_path"],
                     align=bool(body.get("align", True)), half_size=bool(body.get("half_size", False)),
+                    mode=body.get("mode", "focus"), projection=body.get("projection", "spherical"),
+                    crop=bool(body.get("crop", True)),
                 ))
 
             elif self.path == "/api/stack/progress":

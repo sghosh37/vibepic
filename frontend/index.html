@@ -374,7 +374,16 @@
   <div class="view-toolbar">
     <button class="primary" id="stack-choose-btn">Choose Frames</button>
     <button id="stack-run-btn" disabled>Focus Stack…</button>
-    <label class="stack-option"><input type="checkbox" id="stack-align" checked> Align frames</label>
+    <label class="stack-option" title="Focus stacking only"><input type="checkbox" id="stack-align" checked> Align frames</label>
+    <button id="pano-run-btn" disabled>Panorama…</button>
+    <label class="stack-option" title="Panorama only. Spherical suits most sweeps; Cylindrical keeps verticals upright; Flat keeps straight lines straight, for narrow sweeps">Projection
+      <select id="pano-projection">
+        <option value="spherical">Spherical</option>
+        <option value="cylindrical">Cylindrical</option>
+        <option value="plane">Flat</option>
+      </select>
+    </label>
+    <label class="stack-option" title="Panorama only"><input type="checkbox" id="pano-crop" checked> Crop black edges</label>
     <label class="stack-option" title="RAW files only: decode at half resolution for a quick trial run"><input type="checkbox" id="stack-half"> Half size (faster)</label>
     <div id="stack-progress" style="display:none">
       <div id="stack-progress-track"><div id="stack-progress-fill"></div></div>
@@ -388,8 +397,8 @@
     </div>
     <div id="stack-main">
       <div id="stack-stage">
-        <div id="stack-empty">Focus stacking merges shots of the same scene, each focused at a different depth, into one sharp image. Choose two or more frames to begin.<br><br>Other multi-image tools (juxtaposition, cutting, opacity blending) are not built yet.</div>
-        <img id="stack-preview" alt="Focus stack result" style="display:none">
+        <div id="stack-empty">Choose two or more frames to begin.<br><br><b>Focus Stack</b> merges shots of the same view, each focused at a different depth, into one sharp image.<br><b>Panorama</b> joins overlapping shots taken while turning the camera.<br><br>Other multi-image tools (juxtaposition, cutting, opacity blending) are not built yet.</div>
+        <img id="stack-preview" alt="Stacked or stitched result" style="display:none">
       </div>
       <div id="stack-footer">
         <div id="stack-info"></div>

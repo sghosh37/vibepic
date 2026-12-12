@@ -37,6 +37,7 @@
     <li><a href="#storage">Where data lives</a></li>
     <li><a href="#library">Library</a></li>
     <li><a href="#stacking">Focus stacking</a></li>
+    <li><a href="#panorama">Panorama</a></li>
     <li><a href="#culling">Culling</a></li>
     <li><a href="#frontend">Frontend</a></li>
     <li><a href="#ai">AI command bar</a></li>
@@ -61,7 +62,7 @@
 </header>
 
 <div class="why">
-  <b>How to read this page.</b> It is written from the code on the <code>main</code> branch, and it states what the software does <em>and what it does not do</em>. Section 19 lists every known limit and every unfinished part. Nothing is left out to make the software look better.
+  <b>How to read this page.</b> It is written from the code on the <code>main</code> branch, and it states what the software does <em>and what it does not do</em>. Section 21 lists every known limit and every unfinished part. Nothing is left out to make the software look better.
 </div>
 
 <section id="overview">
@@ -71,7 +72,7 @@
 <tr><th>Tab</th><th>What it does</th><th>Status</th></tr>
 <tr><td>Library</td><td>Pick a folder of RAW photos, browse thumbnails and a folder tree, open a photo, export the whole folder.</td><td><span class="tag ok">WORKING</span></td></tr>
 <tr><td>Develop</td><td>Edit one photo: sliders, masks, colour, noise reduction, crop, history, presets, histogram, before/after, AI command bar, export.</td><td><span class="tag ok">WORKING</span></td></tr>
-<tr><td>Edit</td><td>Tools that combine several photos into a new one. Today: focus stacking. Juxtaposition, cutting and opacity blending are not built.</td><td><span class="tag warn">FOCUS STACKING ONLY</span></td></tr>
+<tr><td>Edit</td><td>Tools that combine several photos into a new one. Today: focus stacking and panorama. Juxtaposition, cutting and opacity blending are not built.</td><td><span class="tag warn">STACK AND PANORAMA ONLY</span></td></tr>
 <tr><td>Release</td><td>Intended for advanced digital and print export options.</td><td><span class="tag bad">PLACEHOLDER</span></td></tr>
 <tr><td>Tether</td><td>Shoot with a Canon camera connected to the computer and see each shot appear. Needs digiCamControl.</td><td><span class="tag warn">WORKING, ONE CAMERA TESTED</span></td></tr>
 </table></div>
@@ -133,7 +134,8 @@
 <tr><td><code>backend/engine/ai_command.py</code></td><td>Turns a sentence into edits via a local Ollama model.</td></tr>
 <tr><td><code>backend/engine/tether.py</code></td><td>Client for digiCamControl's web API.</td></tr>
 <tr><td><code>frontend/</code></td><td><code>index.html</code>, <code>main.js</code>, <code>bootstrap.js</code>, <code>styles/*.css</code>, <code>core/*.js</code>, <code>tabs/*.js</code>, <code>tabs/develop/*.js</code>. No bundler, no npm.</td></tr>
-<tr><td><code>tests/</code></td><td>18 plain Python scripts. No test framework.</td></tr>
+<tr><td><code>backend/engine/panorama.py</code></td><td>Stitches overlapping frames; runs through the same background job.</td></tr>
+<tr><td><code>tests/</code></td><td>19 plain Python scripts. No test framework.</td></tr>
 </table></div>
 <p>Dependencies (<code>requirements.txt</code>): <code>numpy</code>, <code>opencv-python-headless</code>, <code>rawpy</code>, <code>exifread</code>, <code>Pillow</code>. Native file dialogs use <code>osascript</code> on macOS and <code>tkinter</code> on Windows and Linux.</p>
 </section>
@@ -154,7 +156,7 @@
 <tr><td>AI command</td><td><code>POST /api/ai_command</code>, <code>/api/ai_command/confirm</code>, <code>/api/ai_command/reject</code></td></tr>
 <tr><td>Export</td><td><code>POST /api/export/start</code>, <code>/api/export/progress</code>, <code>/api/browse_save</code></td></tr>
 <tr><td>Library</td><td><code>POST /api/browse_folder</code>, <code>/api/library/load</code>, <code>/thumbnail</code>, <code>/open</code>, <code>/cull</code>, <code>/recent/remove</code>, <code>/export/start</code>, <code>/export/progress</code>; <code>GET /api/library/preview</code></td></tr>
-<tr><td>Focus stacking</td><td><code>POST /api/stack/browse</code>, <code>/start</code>, <code>/progress</code></td></tr>
+<tr><td>Focus stacking and panorama</td><td><code>POST /api/stack/browse</code>, <code>/start</code>, <code>/progress</code></td></tr>
 <tr><td>Recent photos</td><td><code>GET /api/recent_photos</code></td></tr>
 <tr><td>Metadata &amp; settings</td><td><code>POST /api/metadata/update</code>, <code>/api/settings/data_root</code></td></tr>
 <tr><td>Tether</td><td><code>POST /api/tether/status</code>, <code>/set_property</code>, <code>/set_destination</code>, <code>/capture</code>, <code>/check_new_capture</code></td></tr>
@@ -349,8 +351,21 @@
 <div class="why warn"><b>Limits.</b> Halos can appear where a near object crosses a far background. Anything that moves between shots may ghost. Picking the most contrasty detail can strengthen noise. All frames must have the same pixel size. The output (16-bit TIFF, or 8-bit JPG/PNG) carries no camera EXIF. It has been tested with synthetic frames and frames derived from one real photo; <b>it has not yet been validated on a real focus series</b>, and the macOS file picker is untested.</div>
 </section>
 
+<section id="panorama">
+<h2><span class="n">15</span>Panorama</h2>
+<p>Joins overlapping frames into one 16-bit TIFF. It is built from OpenCV's stitching parts, because the one-call stitcher returns only 8 bits.</p>
+<ul>
+<li><b>Measuring</b> is done on small 8-bit copies: SIFT features, matching, camera rotation and focal length (bundle adjustment), horizon levelling, exposure gains and seam finding.</li>
+<li><b>Building</b> is done at full size: frames are warped one at a time and blended with a multi-band blender in 16-bit.</li>
+<li><b>Frames that do not overlap</b> the largest connected group are left out and named in the result line.</li>
+<li><b>Options:</b> spherical, cylindrical or flat projection; crop to the largest rectangle with no gaps; half-size decode. Output is refused above 150 megapixels.</li>
+<li><b>Measured:</b> four 24 MP frames gave a 12195×3600 result in about 18 s with 1.7 GB peak memory, on the development PC.</li>
+</ul>
+<div class="why warn">The test frames were generated by rotating a virtual camera, so they have no parallax. Hand-held shots, especially of close subjects, can show doubled or broken lines at seams. Only exposure is evened out, not vignetting or white balance. The result has no camera EXIF.</div>
+</section>
+
 <section id="culling">
-<h2><span class="n">15</span>Culling</h2>
+<h2><span class="n">16</span>Culling</h2>
 <p>A full-screen view over the Library for rating (0–5 stars), picking and rejecting, with a side-by-side compare.</p>
 <ul>
 <li><b>Fast previews.</b> It shows the JPEG the camera embedded in each RAW, shrunk to 2000 px, or at its own size for the 100 % view. No RAW is demosaiced. Neighbouring photos are fetched ahead. It is the camera's rendering, <em>not</em> your vibepic edits. If a RAW has no embedded preview, a slower half-size decode is used.</li>
@@ -362,7 +377,7 @@
 </section>
 
 <section id="frontend">
-<h2><span class="n">16</span>Frontend</h2>
+<h2><span class="n">17</span>Frontend</h2>
 <p>One HTML page (<code>index.html</code>) with five views, plain CSS files and ES modules loaded from <code>main.js</code>. There is no framework, bundler or package manager.</p>
 <ul>
 <li><b>Shared state</b> lives in <code>tabs/develop/state.js</code>: the open photo's ops, the registry of DOM elements, and two functions every panel uses: <code>applyState(data)</code> (full refresh) and <code>applyLightweightUpdate(data)</code> (cheap refresh during slider drags). Panels register their own redraw function with <code>registerPanelRefresh</code>, so the main file never imports every panel (which would create circular imports).</li>
@@ -381,7 +396,7 @@
 </section>
 
 <section id="ai">
-<h2><span class="n">17</span>AI command bar</h2>
+<h2><span class="n">18</span>AI command bar</h2>
 <p>You type a sentence such as "make the yellow pop" or "brighter and a bit warmer". <code>ai_command.py</code> sends it to a <b>local</b> Ollama server (<code>http://localhost:11434</code>, model <code>qwen2.5:7b</code> unless <code>VIBEPIC_OLLAMA_MODEL</code> is set) using Ollama's tool-calling as <em>structured extraction</em>: the model is offered nine tools and returns which to call with which numbers. vibepic does not feed results back, so it is one request and one reply, not an agent loop. The request times out after 120 seconds.</p>
 <div class="tbl"><table>
 <tr><th>Tool offered to the model</th><th>Becomes op</th></tr>
@@ -399,7 +414,7 @@
 </section>
 
 <section id="tether">
-<h2><span class="n">18</span>Tethering</h2>
+<h2><span class="n">19</span>Tethering</h2>
 <p>vibepic does not talk to cameras directly. It drives <b>digiCamControl</b> through that program's built-in web server (default <code>http://127.0.0.1:5513</code>, overridable with <code>VIBEPIC_TETHER_HOST</code>). Requests use query strings such as <code>?slc=get&amp;param1=iso</code>, <code>?slc=set…</code>, <code>?slc=list…</code>, <code>?slc=capture</code>.</p>
 <ul>
 <li>The Tether tab polls status every 2 seconds, and only while it is the visible tab.</li>
@@ -410,13 +425,13 @@
 </section>
 
 <section id="tests">
-<h2><span class="n">19</span>Tests</h2>
-<p>The 18 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, focus stacking, culling, and recent photos. They run against a throwaway data folder, so your own settings and catalogs are not touched.</p>
+<h2><span class="n">20</span>Tests</h2>
+<p>The 19 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, focus stacking, culling, recent photos, and panorama. They run against a throwaway data folder, so your own settings and catalogs are not touched.</p>
 <div class="why warn"><b>What is not tested.</b> There are no automated tests for the frontend (histogram, overlays, panels were checked by hand in a browser), no end-to-end tests, and no tests against a real camera or a real Ollama model.</div>
 </section>
 
 <section id="limits">
-<h2><span class="n">20</span>Known limits &amp; gaps</h2>
+<h2><span class="n">21</span>Known limits &amp; gaps</h2>
 <p>This is the complete list we know of. If you find one that is missing, please open an issue.</p>
 <div class="tbl"><table>
 <tr><th>Item</th><th>Status</th><th>Detail</th></tr>
@@ -425,7 +440,8 @@
 <tr><td>Object-aware recolour</td><td><span class="tag bad">NOT BUILT</span></td><td><code>recolor_masked</code> needs a segmentation mask; there is no segmentation model.</td></tr>
 <tr><td>Culling marks</td><td><span class="tag warn">LIMIT</span></td><td>Stored in vibepic's catalog only (no XMP), no bulk clear, previews show the camera's rendering.</td></tr>
 <tr><td>Focus stacking quality</td><td><span class="tag warn">NEW</span></td><td>Not yet validated on a real focus series; see the Focus stacking section for halos, ghosting and noise.</td></tr>
-<tr><td>Panorama, HDR merge</td><td><span class="tag bad">NOT BUILT</span></td><td>Ideas only.</td></tr>
+<tr><td>Panorama</td><td><span class="tag warn">LIMIT</span></td><td>No parallax correction, no vignetting or white balance matching, no manual control points.</td></tr>
+<tr><td>HDR merge</td><td><span class="tag bad">NOT BUILT</span></td><td>Idea only.</td></tr>
 <tr><td>Tone curve, spot removal, lens correction, dehaze, clarity</td><td><span class="tag bad">NOT BUILT</span></td><td>Common in other editors; absent here.</td></tr>
 <tr><td>Library lists RAW only</td><td><span class="tag warn">BY DESIGN</span></td><td>JPEG/PNG/TIFF files are opened with Browse Photo, which uses a separate sidecar recipe.</td></tr>
 <tr><td>Colour maths is display-referred</td><td><span class="tag warn">LIMIT</span></td><td>See the note in section 06a. Results are repeatable but not Adobe-compatible.</td></tr>
@@ -443,7 +459,7 @@
 </section>
 
 <footer>
-vibepic · <code>run.py</code>, <code>backend/</code>, <code>frontend/</code>, <code>tests/</code>, <code>docs/</code> · This page: <code>docs/design.html</code> · Licensed under the GNU GPL v3 · Written from the code on <code>main</code> as of 12 Dec 2026 (histogram, before/after, copy/paste and presets, noise reduction, focus stacking, range masks, culling).
+vibepic · <code>run.py</code>, <code>backend/</code>, <code>frontend/</code>, <code>tests/</code>, <code>docs/</code> · This page: <code>docs/design.html</code> · Licensed under the GNU GPL v3 · Written from the code on <code>main</code> as of 12 Dec 2026 (histogram, before/after, copy/paste and presets, noise reduction, focus stacking, range masks, culling, recent photos, panorama).
 </footer>
 </main>
 </div>

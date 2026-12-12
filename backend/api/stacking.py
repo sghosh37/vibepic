@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 """
-Background focus-stacking job for the Edit tab. It reads the chosen frames and
-writes one new file; it never touches the frames, the edit stack or app state.
+Background job for the Edit tab (focus stacking or panorama). It reads the chosen
+frames and writes one new file; it never touches the frames, the edit stack or
+app state.
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ import numpy as np
 
 from backend.engine.decoder import load_image, save_image
 from backend.engine.focus_stack import stack_frames
+from backend.engine.panorama import stitch
 
 PREVIEW_MAX_DIM = 1400
 _OUTPUT_EXTENSIONS = {".tif", ".tiff", ".jpg", ".jpeg", ".png"}
@@ -40,8 +42,11 @@ def _same_file(a: str, b: str) -> bool:
     return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
 
 
-def start(paths: list[str], out_path: str, align: bool = True, half_size: bool = False) -> dict:
+def start(paths: list[str], out_path: str, align: bool = True, half_size: bool = False,
+          mode: str = "focus", projection: str = "spherical", crop: bool = True) -> dict:
     global _job
+    if mode not in ("focus", "panorama"):
+        raise ValueError(f"Unknown mode: {mode}")
     if len(paths) < 2:
         raise ValueError("Choose at least two frames")
     missing = [p for p in paths if not os.path.isfile(p)]
@@ -55,7 +60,7 @@ def start(paths: list[str], out_path: str, align: bool = True, half_size: bool =
 
     with _lock:
         if _job is not None and _job["status"] == "running":
-            raise RuntimeError("A focus stack is already running")
+            raise RuntimeError("Another stack or panorama is already running")
         _job = {"status": "running", "total": 1, "done": 0, "current": "Preparing", "remaining_s": None}
 
     # Capture order, which for camera files is focus order.
@@ -70,16 +75,21 @@ def start(paths: list[str], out_path: str, align: bool = True, half_size: bool =
                 _job.update(done=done, total=total, current=stage, remaining_s=remaining)
 
         try:
-            result, info = stack_frames(
-                lambda i: load_image(ordered[i], half_size=half_size),
-                len(ordered), align=align, progress_cb=progress,
-            )
+            def load(i):
+                return load_image(ordered[i], half_size=half_size)
+
+            if mode == "panorama":
+                result, info = stitch(load, len(ordered), projection=projection, crop=crop, progress_cb=progress)
+            else:
+                result, info = stack_frames(load, len(ordered), align=align, progress_cb=progress)
             with _lock:
                 _job.update(current="Saving")
             save_image(result, out_path, bit_depth=16 if ext in (".tif", ".tiff") else 8)
-            # The middle frame, cropped like the result, for hold-to-compare.
-            top, bottom, left, right = info["crop"]
-            middle = load_image(ordered[len(ordered) // 2], half_size=half_size)[top:bottom, left:right]
+            # Focus stacks: the middle frame, cropped like the result, for hold-to-compare.
+            middle = None
+            if mode == "focus":
+                top, bottom, left, right = info["crop"]
+                middle = load(len(ordered) // 2)[top:bottom, left:right]
             payload = {
                 "status": "done",
                 "current": None,
@@ -87,9 +97,11 @@ def start(paths: list[str], out_path: str, align: bool = True, half_size: bool =
                 "width": int(result.shape[1]),
                 "height": int(result.shape[0]),
                 "seconds": round(time.time() - started, 1),
-                "failed_alignment": [os.path.basename(ordered[i]) for i in info["failed_alignment"]],
+                "mode": mode,
+                "failed_alignment": [os.path.basename(ordered[i]) for i in info.get("failed_alignment", [])],
+                "left_out": [os.path.basename(ordered[i]) for i in info.get("left_out", [])],
                 "preview_b64": _preview_b64(result),
-                "single_b64": _preview_b64(middle),
+                "single_b64": None if middle is None else _preview_b64(middle),
                 "single_name": os.path.basename(ordered[len(ordered) // 2]),
             }
             with _lock:

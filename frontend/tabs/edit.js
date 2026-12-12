@@ -1,8 +1,8 @@
 // Copyright (C) 2026 Suman Ghosh
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Edit tab: tools that combine several photos into a new one. Today that is
-// focus stacking; juxtaposition, cutting and opacity blending are not built.
+// Edit tab: tools that combine several photos into a new one: focus stacking
+// and panorama. Juxtaposition, cutting and opacity blending are not built.
 // The result is an ordinary image file, which is then edited in Develop.
 import { post } from "../core/api.js";
 import { switchTab } from "../core/tabs.js";
@@ -16,6 +16,9 @@ const $ = id => document.getElementById(id);
 const els = {
   choose: $("stack-choose-btn"),
   run: $("stack-run-btn"),
+  pano: $("pano-run-btn"),
+  projection: $("pano-projection"),
+  crop: $("pano-crop"),
   align: $("stack-align"),
   half: $("stack-half"),
   list: $("stack-frame-list"),
@@ -37,9 +40,9 @@ let running = false;
 const baseName = p => p.split(/[\\/]/).pop();
 
 function refresh() {
-  els.run.disabled = running || frames.length < 2;
+  els.run.disabled = els.pano.disabled = running || frames.length < 2;
   els.choose.disabled = running;
-  els.compare.disabled = !result;
+  els.compare.disabled = !result?.single_b64; // a panorama has no matching single frame
   els.open.disabled = !result;
 }
 
@@ -77,10 +80,11 @@ els.choose.addEventListener("click", async () => {
   }
 });
 
-els.run.addEventListener("click", async () => {
+async function runJob(mode) {
   const stem = baseName(frames[0]).replace(/\.[^.]+$/, "");
+  const suffix = mode === "panorama" ? "pano" : "stacked";
   try {
-    const { path } = await post("/api/browse_save", { default_ext: ".tif", initial_filename: `${stem}_stacked.tif` });
+    const { path } = await post("/api/browse_save", { default_ext: ".tif", initial_filename: `${stem}_${suffix}.tif` });
     if (!path) return;
     running = true;
     result = null;
@@ -88,7 +92,10 @@ els.run.addEventListener("click", async () => {
     els.info.textContent = "";
     els.progress.style.display = "";
     els.fill.style.width = "0%";
-    await post("/api/stack/start", { paths: frames, out_path: path, align: els.align.checked, half_size: els.half.checked });
+    await post("/api/stack/start", {
+      paths: frames, out_path: path, mode, half_size: els.half.checked,
+      align: els.align.checked, projection: els.projection.value, crop: els.crop.checked,
+    });
     const job = await pollJob("/api/stack/progress", j => {
       els.fill.style.width = `${Math.round(100 * j.done / Math.max(1, j.total))}%`;
       els.label.textContent = [j.current, formatEta(j.remaining_s)].filter(Boolean).join(" · ");
@@ -99,18 +106,21 @@ els.run.addEventListener("click", async () => {
     els.empty.style.display = "none";
     let text = `Saved ${job.path} · ${job.width}×${job.height} · ${job.seconds}s`;
     if (job.failed_alignment.length) text += ` · Could not align: ${job.failed_alignment.join(", ")}`;
+    if (job.left_out.length) text += ` · Left out (no overlap found): ${job.left_out.join(", ")}`;
     els.info.textContent = text;
   } catch (e) {
-    alert("Focus stack failed: " + e.message);
+    alert((mode === "panorama" ? "Panorama" : "Focus stack") + " failed: " + e.message);
   } finally {
     running = false;
     els.progress.style.display = "none";
     renderFrames();
   }
-});
+}
+els.run.addEventListener("click", () => runJob("focus"));
+els.pano.addEventListener("click", () => runJob("panorama"));
 
 function showSingle(on) {
-  if (!result) return;
+  if (!result?.single_b64) return;
   els.preview.src = "data:image/jpeg;base64," + (on ? result.single_b64 : result.preview_b64);
 }
 els.compare.addEventListener("pointerdown", () => showSingle(true));

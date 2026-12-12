@@ -43,6 +43,7 @@
     <li><a href="#info">Photo Info</a></li>
     <li><a href="#tether">Tethered shooting</a></li>
     <li><a href="#stacking">Focus stacking</a></li>
+    <li><a href="#panorama">Panorama</a></li>
     <li><a href="#recipes">Worked examples</a></li>
     <li><a href="#keys">Keyboard shortcuts</a></li>
     <li><a href="#trouble">Troubleshooting</a></li>
@@ -57,12 +58,12 @@
   <div class="facts">
     <span><b>Beginner</b> sections 01–05</span>
     <span><b>Editing</b> sections 06–14</span>
-    <span><b>Workflow</b> sections 15–20</span>
+    <span><b>Workflow</b> sections 15–21</span>
   </div>
 </header>
 
 <div class="why">
-  <b>Truthful by design.</b> The <b>Release</b> tab is a placeholder and is not covered here. The <b>Edit</b> tab does one thing so far: focus stacking. The <a href="design.html#limits">full list of gaps</a> is on the design page. These tutorials contain no screenshots yet, so controls are described by their names on screen.
+  <b>Truthful by design.</b> The <b>Release</b> tab is a placeholder and is not covered here. The <b>Edit</b> tab does two things so far: focus stacking and panorama. The <a href="design.html#limits">full list of gaps</a> is on the design page. These tutorials contain no screenshots yet, so controls are described by their names on screen.
 </div>
 
 <section id="install">
@@ -411,8 +412,27 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 <div class="why warn">Look at 100 % for halos where near stems cross the background, and for doubled edges where something moved. The result has no camera EXIF and does not appear in the Library, which lists RAW files only. This feature is new and has not yet been validated on a real focus series.</div>
 </section>
 
+<section id="panorama">
+<h2><span class="n">21</span>Panorama</h2>
+<p>Join overlapping shots into one wide or tall image.</p>
+<h3>Shoot the sweep</h3>
+<ol class="steps">
+<li><div>Fix exposure, white balance and focus, so frames match.</div></li>
+<li><div>Turn the camera around one spot, overlapping neighbouring shots by about a third. A tripod helps.</div></li>
+<li><div>Prefer distant subjects. With close ones, moving the camera even slightly shifts near things against the background.</div></li>
+</ol>
+<h3>Stitch it</h3>
+<ol class="steps">
+<li><div>Open the <b>Edit</b> tab, click <b>Choose Frames</b> and select the shots.</div></li>
+<li><div>Pick a <b>Projection</b>: <b>Spherical</b> for most sweeps, <b>Cylindrical</b> to keep verticals upright, <b>Flat</b> for narrow sweeps with straight lines.</div></li>
+<li><div>Click <b>Panorama…</b> and choose where to save the 16-bit <code>.tif</code>. For a quick trial, tick <b>Half size (faster)</b> first.</div></li>
+<li><div>Click <b>Open in Develop</b> to edit the result.</div></li>
+</ol>
+<div class="why warn">Check the joins at 100 %. If a frame is named as left out, it did not overlap enough. Untick <b>Crop black edges</b> to keep everything, including the uneven border.</div>
+</section>
+
 <section id="recipes">
-<h2><span class="n">21</span>Worked examples</h2>
+<h2><span class="n">22</span>Worked examples</h2>
 <h3>A. Moody low-key plant photo from a dark RAW</h3>
 <ol class="steps">
 <li><div>Open the RAW. It looks nearly black: the camera exposed for the bright rim light.</div></li>
@@ -439,7 +459,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="keys">
-<h2><span class="n">22</span>Keyboard shortcuts</h2>
+<h2><span class="n">23</span>Keyboard shortcuts</h2>
 <div class="tbl"><table>
 <tr><th>Keys</th><th>Action</th><th>Where</th></tr>
 <tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd></td><td>Undo</td><td>Develop</td></tr>
@@ -457,7 +477,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="trouble">
-<h2><span class="n">23</span>Troubleshooting</h2>
+<h2><span class="n">24</span>Troubleshooting</h2>
 <div class="tbl"><table>
 <tr><th>Problem</th><th>Try this</th></tr>
 <tr><td><code>python run.py</code> shows "ModuleNotFoundError"</td><td>The virtual environment is not active, or packages were installed into another Python. Activate <code>.venv</code> and run <code>python -m pip install -r requirements.txt</code>.</td></tr>
