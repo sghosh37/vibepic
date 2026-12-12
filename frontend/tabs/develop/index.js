@@ -45,6 +45,7 @@ export function enableDevelopControls() {
     row.querySelector('input[type=number]').disabled = false;
   });
   els.zoomControls.style.display = "flex";
+  syncTopBar(true);
   resetZoom();
 }
 
@@ -96,7 +97,7 @@ const BOTTOM_KEY = "vibepic.hideBottomPanel";
 
 function setBottomHidden(hidden) {
   developView.classList.toggle("bottom-hidden", hidden);
-  bottomBtn.textContent = hidden ? "Panel ▴" : "Panel ▾";
+  bottomBtn.textContent = hidden ? "Bottom ▴" : "Bottom ▾";
   bottomBtn.title = `${hidden ? "Show" : "Hide"} the lower panel (H)`;
   localStorage.setItem(BOTTOM_KEY, hidden ? "1" : "");
   // The photo changes size: move everything drawn over it along with it.
@@ -111,6 +112,34 @@ window.addEventListener("keydown", e => {
   if (state.loaded && developView.classList.contains("active")) toggleBottom();
 });
 if (localStorage.getItem(BOTTOM_KEY)) setBottomHidden(true);
+
+// --- top bar (Browse Photo, Previous, Recent): the same, on T ---
+// Its button lives with the zoom controls, which only exist while a photo is
+// open, so with no photo the bar always shows - otherwise there'd be no way
+// to browse for one.
+const TOP_KEY = "vibepic.hideTopBar";
+
+function syncTopBar(photoShown) {
+  const view = document.getElementById("develop-view");
+  const btn = document.getElementById("top-toggle-btn");
+  const hidden = photoShown && !!localStorage.getItem(TOP_KEY);
+  view.classList.toggle("top-hidden", hidden);
+  btn.textContent = hidden ? "Top ▾" : "Top ▴";
+  btn.title = `${hidden ? "Show" : "Hide"} the top bar: Browse Photo, Previous, Recent (T)`;
+  requestAnimationFrame(() => { applyZoomTransform(); window.dispatchEvent(new Event("resize")); });
+}
+function toggleTopBar() {
+  localStorage.setItem(TOP_KEY, localStorage.getItem(TOP_KEY) ? "" : "1");
+  syncTopBar(true);
+}
+const topBtn = document.getElementById("top-toggle-btn");
+topBtn.addEventListener("click", () => { topBtn.blur(); toggleTopBar(); });
+window.addEventListener("keydown", e => {
+  if (e.key.toLowerCase() !== "t" || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = document.activeElement ? document.activeElement.tagName : "";
+  if (tag === "TEXTAREA" || (tag === "INPUT" && document.activeElement.type !== "range")) return;
+  if (state.loaded && developView.classList.contains("active")) toggleTopBar();
+});
 
 els.zoomInBtn.addEventListener("click", () => setZoom(zoomLevel + ZOOM_STEP));
 els.zoomOutBtn.addEventListener("click", () => setZoom(zoomLevel - ZOOM_STEP));
@@ -321,5 +350,6 @@ export function resetDevelopState() {
     row.querySelector('input[type=number]').disabled = true;
   });
   els.zoomControls.style.display = "none";
+  syncTopBar(false);
   resetZoom();
 }
