@@ -64,6 +64,7 @@
       <div id="empty-state"><div class="big">◐</div>Browse a photo to start editing</div>
       <div id="zoom-viewport">
         <img id="preview-img" draggable="false" style="display:none" />
+        <canvas id="clip-overlay" style="display:none"></canvas>
         <svg id="grid-overlay" style="display:none"></svg>
         <svg id="mask-overlay">
           <polygon id="mask-polygon" points=""></polygon>
@@ -81,6 +82,13 @@
     </div>
 
     <div id="panel">
+      <div id="histogram-box" style="display:none">
+        <canvas id="histogram-canvas" width="504" height="150"></canvas>
+        <div id="histogram-footer">
+          <div id="histogram-readout"></div>
+          <button id="clipping-toggle-btn" type="button" title="Show blown highlights (red) and crushed shadows (blue) on the photo (J)">Clipping</button>
+        </div>
+      </div>
       <div class="collapsible-group open" data-group="light-color">
         <button class="collapsible-header" type="button"><span>Light &amp; Color</span><span class="chevron">▾</span></button>
         <div class="collapsible-body">

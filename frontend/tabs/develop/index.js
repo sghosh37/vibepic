@@ -28,6 +28,7 @@ import "./transform-crop.js";
 import "./ai-command.js";
 import "./export-modal.js";
 import "./metadata-modal.js";
+import { syncClipOverlay } from "./histogram.js";
 
 export function enableDevelopControls() {
   [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn, els.lassoToolBtn, els.gradientToolBtn, els.radialToolBtn].forEach(el => el.disabled = false);
@@ -55,6 +56,7 @@ function applyZoomTransform() {
   els.zoomViewport.classList.toggle("zoomed-in", zoomLevel > 1);
   reprojectActiveMaskBorder(); // keep the active mask border glued to the image through zoom/pan
   reprojectAllGrids(); // keep the composition-guide grid glued to the image through zoom/pan
+  syncClipOverlay(); // ...and the clipping-warning overlay
 }
 
 function resetZoom() {
