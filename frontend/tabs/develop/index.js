@@ -28,6 +28,7 @@ import "./transform-crop.js";
 import "./ai-command.js";
 import "./export-modal.js";
 import "./metadata-modal.js";
+import "./presets.js";
 import { syncClipOverlay } from "./histogram.js";
 import { syncBeforeOverlay } from "./compare.js";
 

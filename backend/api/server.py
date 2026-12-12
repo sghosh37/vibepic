@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from backend.api.state import session
-from backend.api import app_state
+from backend.api import app_state, presets
 from backend.engine import ai_command
 
 FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "frontend")
@@ -229,6 +229,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(session.get_metadata_context())
             elif self.path == "/api/preview/original":
                 self._send_json({"preview_b64": session.get_original_preview_b64()})
+            elif self.path == "/api/presets":
+                self._send_json({"presets": presets.list_presets(), "has_clipboard": session.has_settings_clipboard()})
             elif self.path == "/api/color_bands":
                 self._send_json(session.get_color_bands())
             elif self.path == "/api/skin_regions":
@@ -294,6 +296,22 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/history/remove":
                 result = session.remove_history_entry(body["index"])
                 self._send_json(result)
+
+            elif self.path == "/api/settings/copy":
+                self._send_json(session.copy_settings(bool(body.get("include_geometry", False))))
+
+            elif self.path == "/api/settings/paste":
+                self._send_json(session.paste_settings())
+
+            elif self.path == "/api/presets/save":
+                self._send_json(session.save_preset(body["name"], bool(body.get("include_geometry", False))))
+
+            elif self.path == "/api/presets/apply":
+                self._send_json(session.apply_preset(body["name"]))
+
+            elif self.path == "/api/presets/delete":
+                presets.delete_preset(body["name"])
+                self._send_json({"presets": presets.list_presets()})
 
             elif self.path == "/api/ai_command":
                 result = ai_command.parse_command(body["command"])

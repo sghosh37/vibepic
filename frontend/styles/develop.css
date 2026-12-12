@@ -265,3 +265,17 @@
   background: rgba(0,0,0,0.65); color: #fff; border-radius: 3px;
 }
 #before-btn.active { background: var(--accent); color: var(--bg-panel); }
+
+/* ---- presets & sync ---- */
+.preset-btn-row { display: flex; gap: 6px; margin-bottom: 8px; }
+.preset-btn-row button { flex: 1; padding: 6px 4px; font-size: 12px; }
+#preset-name-input { flex: 2; min-width: 0; padding: 5px 7px; font-size: 12px; border: 1px solid var(--border); border-radius: 3px; background: var(--bg-panel); color: var(--text-primary); }
+#save-preset-btn { flex: 0 0 auto; padding: 6px 12px; }
+.preset-check { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary); cursor: pointer; }
+#clipboard-status { margin-top: 6px; font-size: 11px; color: var(--accent); min-height: 14px; }
+.preset-row { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.preset-row:last-child { border-bottom: none; }
+.preset-name { flex: 1; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preset-count { font-size: 10px; color: var(--text-dim); font-family: var(--font-mono); }
+.preset-apply { padding: 3px 9px; font-size: 11px; }
+.preset-del { padding: 3px 7px; font-size: 11px; color: var(--text-secondary); }

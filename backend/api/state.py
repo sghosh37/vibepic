@@ -23,7 +23,7 @@ import numpy as np
 from backend.engine.decoder import load_image, is_raw, resize_to_fit, resize_to_fill, save_image
 from backend.engine.edit_stack import EditStack, EditOp
 from backend.engine import library, catalog, tether
-from backend.api import app_state
+from backend.api import app_state, presets
 
 PREVIEW_MAX_DIM = 1400
 SKIN_TONE_DEFAULTS = {
@@ -671,6 +671,81 @@ class Session:
         self._commit_history(label)
         self._persist_stack()
         return self.state_response()
+
+    # ---- copy/paste settings and presets ----
+    GEOMETRY_OP_TYPES = {"crop", "transform"}
+
+    def snapshot_settings(self, include_geometry: bool = False) -> list[dict]:
+        """The current photo's edits as a portable list of plain dicts (no ids, no
+        mask refs) for copy/paste and presets. Skin-tone ops are excluded because
+        they reference per-photo detected skin regions; crop/straighten (geometry)
+        is excluded unless asked for, since it rarely suits a different photo."""
+        self._require_loaded()
+        out = []
+        for o in self.stack.ops:
+            if o.mask_ref is not None:
+                continue
+            if not include_geometry and o.type in self.GEOMETRY_OP_TYPES:
+                continue
+            out.append({
+                "type": o.type, "params": copy.deepcopy(o.params),
+                "enabled": o.enabled, "source_command": o.source_command,
+            })
+        return out
+
+    def apply_settings(self, ops: list[dict], label: str) -> dict:
+        """Apply a settings snapshot to the current photo as ONE history step.
+        Idempotent by design (pasting twice == pasting once):
+          - slider ops (exposure, contrast, ...) replace the photo's own slider op
+            of that type;
+          - "layer" ops (masks, Color Mixer, AI edits) replace every existing
+            layer op of the same type before the pasted ones are added.
+        Anything the snapshot doesn't mention is left untouched."""
+        self._require_loaded()
+        if not ops:
+            raise ValueError("Nothing to apply")
+        incoming = [EditOp.new(o["type"], copy.deepcopy(o["params"]), source_command=o.get("source_command"))
+                    for o in ops]
+        for new_op, src in zip(incoming, ops):
+            new_op.enabled = bool(src.get("enabled", True))
+        slider_types = {o.type for o in incoming if _is_singleton_op(o)}
+        layer_types = {o.type for o in incoming if not _is_singleton_op(o)}
+        with self._lock:
+            kept = []
+            for existing in self.stack.ops:
+                if existing.mask_ref is not None:
+                    kept.append(existing)
+                elif _is_singleton_op(existing):
+                    if existing.type not in slider_types:
+                        kept.append(existing)
+                elif existing.type not in layer_types:
+                    kept.append(existing)
+            self.stack.ops = kept + incoming
+        self._commit_history(label)
+        self._persist_stack()
+        return self.state_response()
+
+    def copy_settings(self, include_geometry: bool = False) -> dict:
+        ops = self.snapshot_settings(include_geometry)
+        if not ops:
+            raise ValueError("This photo has no copyable edits yet")
+        self._settings_clipboard = ops
+        return {"count": len(ops)}
+
+    def has_settings_clipboard(self) -> bool:
+        return bool(getattr(self, "_settings_clipboard", None))
+
+    def paste_settings(self) -> dict:
+        if not self.has_settings_clipboard():
+            raise ValueError("Nothing copied yet")
+        return self.apply_settings(self._settings_clipboard, "Pasted settings")
+
+    def save_preset(self, name: str, include_geometry: bool = False) -> dict:
+        saved = presets.save_preset(name, self.snapshot_settings(include_geometry))
+        return {"saved": saved, "presets": presets.list_presets()}
+
+    def apply_preset(self, name: str) -> dict:
+        return self.apply_settings(presets.get_preset_ops(name), f"Preset: {name}")
 
     def remove_op(self, op_id: str) -> dict:
         self._require_loaded()
