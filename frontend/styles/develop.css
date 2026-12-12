@@ -286,3 +286,15 @@
 .preset-count { font-size: 10px; color: var(--text-dim); font-family: var(--font-mono); }
 .preset-apply { padding: 3px 9px; font-size: 11px; }
 .preset-del { padding: 3px 7px; font-size: 11px; color: var(--text-secondary); }
+
+/* ---- recent photos ---- */
+#recent-wrap { position: relative; }
+#recent-popover {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 468px; max-width: 90vw; max-height: 60vh;
+  overflow-y: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px;
+  background: var(--bg-panel); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,0.18);
+}
+.recent-photo { display: flex; flex-direction: column; gap: 4px; padding: 4px; min-width: 0; font-size: 11px; font-family: var(--font-mono); }
+.recent-photo img, .recent-photo .no-thumb { display: block; width: 100%; height: 90px; object-fit: contain; background: var(--bg-elevated); }
+.recent-photo span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-photo.current { border-color: var(--accent); }

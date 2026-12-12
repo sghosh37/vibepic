@@ -91,6 +91,11 @@
 <div id="develop-view" class="view">
   <div class="view-toolbar">
     <button class="primary" id="browse-btn">Browse Photo</button>
+    <button id="prev-photo-btn" title="Back to the photo you were on before" disabled>‹ Previous</button>
+    <div id="recent-wrap">
+      <button id="recent-photos-btn" title="Recently opened photos" disabled>Recent ▾</button>
+      <div id="recent-popover" style="display:none"></div>
+    </div>
     <div id="path-label">No photo loaded</div>
     <button id="undo-btn" title="Undo (Ctrl+Z)" disabled>↶</button>
     <button id="redo-btn" title="Redo (Ctrl+Shift+Z)" disabled>↷</button>

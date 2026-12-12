@@ -7,6 +7,7 @@ a hard edge sharp, is an exact no-op at 0, keeps colours across an edge while
 removing colour speckle, always runs before other ops in the stack, and is
 wired in as a slider-owned (singleton) op.
 """
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

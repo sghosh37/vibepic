@@ -8,6 +8,7 @@ decode path (same code path a .jpg/.png would take), builds an edit
 stack, renders, saves the sidecar, reloads it, and re-renders to confirm
 the non-destructive round-trip works.
 """
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

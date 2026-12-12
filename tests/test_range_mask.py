@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 """Range masks (brightness / colour selection). Temp folder only - never app state."""
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import base64
 import os
 import sys

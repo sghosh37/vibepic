@@ -106,6 +106,21 @@ async function openInDevelop(relPath) {
   }
 }
 
+export function libraryRoot() { return currentLibraryRoot; }
+
+// Outline the photo that is open in Develop, so it is easy to find again.
+function highlightOpenPhoto() {
+  const norm = p => p.replace(/\\/g, "/").toLowerCase();
+  const open = norm(developEls.pathLabel.textContent);
+  let current = null;
+  els.libraryGrid.querySelectorAll(".thumb-cell").forEach(cell => {
+    const isOpen = !!currentLibraryRoot && norm(currentLibraryRoot + "/" + cell.dataset.rel) === open;
+    cell.classList.toggle("current", isOpen);
+    if (isOpen) current = cell;
+  });
+  current?.scrollIntoView({ block: "nearest" });
+}
+
 // Folder filter, then mark filter.
 function showImages() {
   const inFolder = imagesUnderFolder(currentLibraryImages, currentFolderFilter);
@@ -115,6 +130,7 @@ function showImages() {
   els.cullBtn.disabled = images.length === 0;
   els.exportLibraryBtn.textContent = filtered ? `Export Shown (${images.length})` : "Export All";
   els.exportLibraryBtn.disabled = images.length === 0;
+  highlightOpenPhoto();
 }
 
 function renderLibraryGrid(images, emptyText) {
@@ -306,6 +322,7 @@ els.exportLibraryBtn.addEventListener("click", async () => {
 // Cells rendered while this tab was display:none never got a valid
 // intersection reading in some browsers - re-observe now that layout is real.
 registerOnLibraryTabActivated(() => {
+  highlightOpenPhoto();
   if (!thumbObserver) return;
   document.querySelectorAll(".thumb-cell").forEach(cell => {
     if (!cell.querySelector("img").getAttribute("src")) {

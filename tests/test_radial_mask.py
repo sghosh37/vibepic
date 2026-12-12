@@ -15,6 +15,7 @@ entire photo" instead of a harmless no-op. Also exercises the Session-level
 integration: add_op, history labeling (including the Invert-only-changed
 case), and get_mask_color_bands generalized to this shape.
 """
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

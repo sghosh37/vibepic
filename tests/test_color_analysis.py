@@ -14,6 +14,7 @@ present in the pixel data (1400 pixels nearest that hue) but scored only
 96%. Fixed by gray-world-correcting the image before hue analysis only
 (never touching the actual editable image).
 """
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

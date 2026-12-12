@@ -11,6 +11,7 @@ no-ops, and multi-param composition (including the "only one of a paired
 param is set" case a Plan-agent review flagged as a regression risk) behaves
 correctly. Also exercises Session.update_op_params end-to-end for the new op.
 """
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

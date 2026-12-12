@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 """Focus stacking on synthetic frames. Uses a temp folder only - never app state."""
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import os
 import sys
 import tempfile

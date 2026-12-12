@@ -8,6 +8,7 @@ never-upscale behavior, and that a 16-bit TIFF export actually writes real
 metadata overrides. Also exercises Session.get_export_dimensions() and
 Session.export() with a target_size end-to-end.
 """
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

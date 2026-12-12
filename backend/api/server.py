@@ -268,6 +268,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(session.get_metadata_context())
             elif self.path == "/api/preview/original":
                 self._send_json({"preview_b64": session.get_original_preview_b64()})
+            elif self.path == "/api/recent_photos":
+                self._send_json({"photos": session.recent_photos()})
             elif self.path == "/api/presets":
                 self._send_json({"presets": presets.list_presets(), "has_clipboard": session.has_settings_clipboard()})
             elif self.path == "/api/color_bands":

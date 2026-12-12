@@ -1,6 +1,7 @@
 # Copyright (C) 2026 Suman Ghosh
 # SPDX-License-Identifier: GPL-3.0-only
 
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import sys, os, threading, time, json, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.stdout.reconfigure(encoding="utf-8")  # some Windows consoles default to cp1252, which can't print ✅

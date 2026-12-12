@@ -7,6 +7,7 @@ that pasting is idempotent, that one paste is one history step (undoable),
 that settings carry across photos, and that presets persist, overwrite by
 name, and delete.
 """
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

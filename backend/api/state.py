@@ -23,7 +23,7 @@ import numpy as np
 from backend.engine.decoder import load_image, is_raw, resize_to_fit, resize_to_fill, save_image
 from backend.engine.edit_stack import EditStack, EditOp
 from backend.engine import library, catalog, tether
-from backend.api import app_state, presets
+from backend.api import app_state, recent, presets
 
 PREVIEW_MAX_DIM = 1400
 SKIN_TONE_DEFAULTS = {
@@ -181,6 +181,7 @@ class Session:
         # library export runs on a background thread; this is the pollable
         # progress state for it (see export_library_start/_progress below).
         self._library_export_job: dict | None = None
+        self._last_render: tuple[str, np.ndarray] | None = None  # for the recent-photos thumbnail
         self._export_job: dict | None = None  # same idea, single-photo export (see export_start below)
         self._lock = threading.Lock()
 
@@ -203,6 +204,7 @@ class Session:
         self._tether_pending_raw_filenames = []
         self._library_export_job = None
         self._export_job = None
+        self._last_render = None
         self._reset_history()
 
     def _invalidate_skin_regions(self) -> None:
@@ -248,6 +250,7 @@ class Session:
             if not rel_path.startswith("..") and not os.path.isabs(rel_path):
                 return self.open_from_library(rel_path)
 
+        self._remember_thumbnail()  # of the photo being left
         self._decoded_full = load_image(path, half_size=True)
         self.stack = EditStack.load(path)  # picks up existing sidecar if present
         self._current_rel_path = None  # ad-hoc browse never writes into a stale catalog
@@ -255,6 +258,7 @@ class Session:
         self._invalidate_skin_regions()
         self._reset_history()
         app_state.save_app_state(last_image=path)
+        recent.remember(path)
         return self.state_response()
 
     # ---- library ----
@@ -328,6 +332,7 @@ class Session:
         if self.library_root is None or self._catalog is None:
             raise RuntimeError("No library folder loaded")
         abs_path = os.path.join(self.library_root, rel_path)
+        self._remember_thumbnail()
         self._decoded_full = load_image(abs_path, half_size=True)
         stack = EditStack(abs_path)
         stack.ops = [EditOp(**o) for o in catalog.get_ops(self._catalog, rel_path)]
@@ -340,6 +345,7 @@ class Session:
         self._invalidate_skin_regions()
         self._reset_history()
         app_state.save_app_state(last_image=abs_path)
+        recent.remember(abs_path, self.library_root, rel_path)
         return self.state_response()
 
     def export_library_start(self, out_root: str, only: list[str] | None = None) -> dict:
@@ -929,10 +935,20 @@ class Session:
             rendered = self.stack.render(source_img=src)
         out = np.clip(rendered * 255.0, 0, 255).astype(np.uint8)
         bgr = cv2.cvtColor(out, cv2.COLOR_RGB2BGR)
+        if ops_override is None:  # not a "Before" view or an unconfirmed AI proposal
+            self._last_render = (self.stack.source_path, bgr)
         ok, buf = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, 90])
         if not ok:
             raise RuntimeError("Failed to encode preview")
         return base64.b64encode(buf.tobytes()).decode("ascii")
+
+    def _remember_thumbnail(self) -> None:
+        if self._last_render is not None:
+            recent.save_thumbnail(*self._last_render)
+
+    def recent_photos(self) -> list[dict]:
+        self._remember_thumbnail()  # so the open photo's thumbnail is current
+        return recent.listing()
 
     def get_original_preview_b64(self) -> str:
         """The photo as decoded, with NO edits applied (every op skipped) - for the

@@ -15,6 +15,7 @@ wrong photo's ops into the new photo's sidecar), and that Local Adjustments
 (multiple independent lasso selections, each with independent controls) are
 fully covered by the same general history mechanism, not a separate one.
 """
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

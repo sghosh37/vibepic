@@ -11,6 +11,7 @@ import "./tabs/develop/index.js";
 import "./tabs/edit.js";
 import "./tabs/release.js";
 import "./tabs/tether.js";
+import "./tabs/recent.js";
 import { fetchAppState, restoreFromAppState, refreshDataRootLabel } from "./bootstrap.js";
 
 // --- startup ---

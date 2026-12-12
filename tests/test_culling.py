@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 """Culling: marks in the library catalog. Uses a temp folder only - app state is stubbed."""
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import json
 import os
 import sys

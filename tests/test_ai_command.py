@@ -9,6 +9,7 @@ deterministic, no mocking needed), a mocked-response parse_command test
 (monkeypatches urllib.request.urlopen so no real HTTP call is made), and the
 Session propose/confirm/reject flow (bypassing parse_command entirely).
 """
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

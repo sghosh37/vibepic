@@ -133,7 +133,7 @@
 <tr><td><code>backend/engine/ai_command.py</code></td><td>Turns a sentence into edits via a local Ollama model.</td></tr>
 <tr><td><code>backend/engine/tether.py</code></td><td>Client for digiCamControl's web API.</td></tr>
 <tr><td><code>frontend/</code></td><td><code>index.html</code>, <code>main.js</code>, <code>bootstrap.js</code>, <code>styles/*.css</code>, <code>core/*.js</code>, <code>tabs/*.js</code>, <code>tabs/develop/*.js</code>. No bundler, no npm.</td></tr>
-<tr><td><code>tests/</code></td><td>17 plain Python scripts. No test framework.</td></tr>
+<tr><td><code>tests/</code></td><td>18 plain Python scripts. No test framework.</td></tr>
 </table></div>
 <p>Dependencies (<code>requirements.txt</code>): <code>numpy</code>, <code>opencv-python-headless</code>, <code>rawpy</code>, <code>exifread</code>, <code>Pillow</code>. Native file dialogs use <code>osascript</code> on macOS and <code>tkinter</code> on Windows and Linux.</p>
 </section>
@@ -155,6 +155,7 @@
 <tr><td>Export</td><td><code>POST /api/export/start</code>, <code>/api/export/progress</code>, <code>/api/browse_save</code></td></tr>
 <tr><td>Library</td><td><code>POST /api/browse_folder</code>, <code>/api/library/load</code>, <code>/thumbnail</code>, <code>/open</code>, <code>/cull</code>, <code>/recent/remove</code>, <code>/export/start</code>, <code>/export/progress</code>; <code>GET /api/library/preview</code></td></tr>
 <tr><td>Focus stacking</td><td><code>POST /api/stack/browse</code>, <code>/start</code>, <code>/progress</code></td></tr>
+<tr><td>Recent photos</td><td><code>GET /api/recent_photos</code></td></tr>
 <tr><td>Metadata &amp; settings</td><td><code>POST /api/metadata/update</code>, <code>/api/settings/data_root</code></td></tr>
 <tr><td>Tether</td><td><code>POST /api/tether/status</code>, <code>/set_property</code>, <code>/set_destination</code>, <code>/capture</code>, <code>/check_new_capture</code></td></tr>
 </table></div>
@@ -324,6 +325,8 @@
 <li><b>Cache.</b> Thumbnails live at <code>~/.vibepic/cache/&lt;folder id&gt;/thumbs</code>, rebuilt when the photo is newer than its thumbnail. This path is fixed and does <em>not</em> move with the data root.</li>
 </ul>
 <div class="why warn"><b>A real gotcha.</b> The same photo opened with Browse Photo (sidecar) and from the Library (catalog) has two separate edit recipes. Edits made one way do not appear when opened the other way. Use one route per photo.</div>
+<h3>Recent photos</h3>
+<p>The last 12 opened photos are listed in <code>app_state.json</code>, newest first. A photo opened from the Library also records its library folder, so it is reopened through the catalog that holds its edits. Thumbnails of each photo as last edited are kept in the cache (<code>~/.vibepic/cache/recent</code>). Files that no longer exist are skipped.</p>
 </section>
 
 <section id="library">
@@ -408,8 +411,8 @@
 
 <section id="tests">
 <h2><span class="n">19</span>Tests</h2>
-<p>The 17 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, focus stacking, and culling.</p>
-<div class="why warn"><b>What is not tested.</b> There are no automated tests for the frontend (histogram, overlays, panels were checked by hand in a browser), no end-to-end tests, and no tests against a real camera or a real Ollama model. The suite, when run, also resets the app's remembered "last opened photo" in your real data root. This is a known flaw in the tests.</div>
+<p>The 18 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, focus stacking, culling, and recent photos. They run against a throwaway data folder, so your own settings and catalogs are not touched.</p>
+<div class="why warn"><b>What is not tested.</b> There are no automated tests for the frontend (histogram, overlays, panels were checked by hand in a browser), no end-to-end tests, and no tests against a real camera or a real Ollama model.</div>
 </section>
 
 <section id="limits">

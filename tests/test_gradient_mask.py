@@ -12,6 +12,7 @@ mask (why the shape needs no separate invert flag). Also exercises the
 Session-level integration: add_op, history labeling, and get_mask_color_bands
 generalized to a non-Lasso shape.
 """
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

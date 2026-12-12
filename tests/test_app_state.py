@@ -8,6 +8,7 @@ single stale entry without touching the currently-loaded library_root).
 Uses a monkeypatched, test-scoped data root throughout so this never reads
 or writes the user's real ~/.vibepic-relocated app_state.json.
 """
+import isolate  # noqa: F401  (keeps tests away from your real settings)
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

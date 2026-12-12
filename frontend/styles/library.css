@@ -94,3 +94,4 @@
   #cull-stage.zoomed img { cursor: zoom-out; }
   .cull-caption { position: absolute; left: 8px; bottom: 8px; padding: 3px 9px; border-radius: 3px; background: rgba(0,0,0,0.7); font: 12px var(--font-mono); pointer-events: none; }
   #cull-help { padding: 0 14px 8px; font-size: 11px; color: #8a8a8a; text-align: center; }
+  .thumb-cell.current { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
