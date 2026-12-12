@@ -25,6 +25,7 @@ from backend.engine.edit_stack import EditStack, EditOp, render_order
 from backend.engine.retouch import spot_removal
 from backend.engine import library, catalog, tether
 from backend.api import app_state, recent, presets
+from backend.engine.watermark import apply_watermark
 
 PREVIEW_MAX_DIM = 1400
 SKIN_TONE_DEFAULTS = {
@@ -1108,7 +1109,8 @@ class Session:
                metadata_overrides: dict | None = None,
                progress_cb=None, quality: int = 95, sharpen: str = "off",
                camera_details: bool = True, keep_location: bool = False,
-               dpi: int | None = None) -> None:
+               dpi: int | None = None, watermark: dict | None = None,
+               max_kb: int | None = None) -> int:
         """progress_cb(pct, stage): optional - export_start below is what
         turns this into pollable job state; kept as a plain callback here so
         this method stays directly callable/testable synchronously (as every
@@ -1137,6 +1139,7 @@ class Session:
             if progress_cb:
                 progress_cb(90, "Saving")
         rendered = sharpen_output(rendered, sharpen)
+        rendered = apply_watermark(rendered, watermark)  # last, so it is never resized or sharpened
         from backend.engine import metadata
         export_metadata = dict(self.stack.metadata_overrides)
         if metadata_overrides:
@@ -1144,11 +1147,12 @@ class Session:
                 k: v for k, v in metadata_overrides.items()
                 if k in metadata.EDITABLE_FIELDS and isinstance(v, str)
             })
-        save_image(rendered, out_path, exif_overrides=export_metadata, bit_depth=bit_depth,
+        return save_image(rendered, out_path, exif_overrides=export_metadata, bit_depth=bit_depth,
                    quality=min(100, max(1, int(quality))),
                    source_path=self.stack.source_path if camera_details else None,
                    keep_location=keep_location,
-                   dpi=min(4800, max(1, int(dpi))) if dpi else None)
+                   dpi=min(4800, max(1, int(dpi))) if dpi else None,
+                   max_bytes=max(1, int(max_kb)) * 1000 if max_kb else None)
 
     def export_start(self, out_path: str, bit_depth: int = 8,
                       target_size: tuple[int, int] | None = None,
@@ -1176,11 +1180,12 @@ class Session:
 
         def run():
             try:
-                self.export(out_path, bit_depth=bit_depth, target_size=target_size,
+                used = self.export(out_path, bit_depth=bit_depth, target_size=target_size,
                             target_mode=target_mode, metadata_overrides=metadata_overrides,
                             progress_cb=set_progress, **options)
                 with self._lock:
-                    self._export_job.update(status="done", done=100, current=None, path=out_path)
+                    self._export_job.update(status="done", done=100, current=None, path=out_path,
+                                            quality_used=used)
             except Exception as e:
                 with self._lock:
                     self._export_job.update(status="error", message=str(e))

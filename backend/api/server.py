@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, urlsplit
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from backend.api.state import session
-from backend.api import app_state, presets, stacking
+from backend.api import app_state, export_presets, presets, stacking
 from backend.engine import ai_command
 
 FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "frontend")
@@ -270,6 +270,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"preview_b64": session.get_original_preview_b64()})
             elif self.path == "/api/recent_photos":
                 self._send_json({"photos": session.recent_photos()})
+            elif self.path == "/api/export/presets":
+                self._send_json({"presets": export_presets.list_presets()})
             elif self.path == "/api/presets":
                 self._send_json({"presets": presets.list_presets(), "has_clipboard": session.has_settings_clipboard()})
             elif self.path == "/api/color_bands":
@@ -356,6 +358,14 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/settings/paste":
                 self._send_json(session.paste_settings())
 
+            elif self.path == "/api/export/presets/save":
+                saved = export_presets.save_preset(body["name"], body["settings"])
+                self._send_json({"saved": saved, "presets": export_presets.list_presets()})
+
+            elif self.path == "/api/export/presets/delete":
+                export_presets.delete_preset(body["name"])
+                self._send_json({"presets": export_presets.list_presets()})
+
             elif self.path == "/api/presets/save":
                 self._send_json(session.save_preset(body["name"], bool(body.get("include_geometry", False))))
 
@@ -394,6 +404,8 @@ class Handler(BaseHTTPRequestHandler):
                     camera_details=body.get("camera_details", True) is not False,
                     keep_location=body.get("keep_location") is True,
                     dpi=body.get("dpi"),
+                    watermark=body.get("watermark"),
+                    max_kb=body.get("max_kb"),
                 )
                 self._send_json(result)
 

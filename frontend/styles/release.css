@@ -36,3 +36,9 @@
   #release-digital.empty #export-empty { display: flex; }
   #release-digital.empty #export-source, #release-digital.empty #export-panel { display: none; }
   #release-subtabs { display: flex; gap: 4px; padding: 10px 18px; border-bottom: 1px solid var(--border); }
+  #export-preset-row { display: flex; gap: 6px; }
+  #export-preset-row select { flex: 1; min-width: 0; }
+  #export-limit-row { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 8px; }
+  #export-limit-row .export-check { margin-top: 0; }
+  #export-limit-kb { width: 80px; }
+  #export-watermark-fields { display: none; margin-top: 8px; }

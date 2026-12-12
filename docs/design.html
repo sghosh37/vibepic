@@ -156,7 +156,7 @@
 <tr><td>Compare</td><td><code>GET /api/preview/original</code> (the photo with every edit off)</td></tr>
 <tr><td>Copy / presets</td><td><code>POST /api/settings/copy</code>, <code>/api/settings/paste</code>; <code>GET /api/presets</code>; <code>POST /api/presets/save</code>, <code>/apply</code>, <code>/delete</code></td></tr>
 <tr><td>AI command</td><td><code>POST /api/ai_command</code>, <code>/api/ai_command/confirm</code>, <code>/api/ai_command/reject</code></td></tr>
-<tr><td>Export</td><td><code>POST /api/export/start</code>, <code>/api/export/progress</code>, <code>/api/browse_save</code></td></tr>
+<tr><td>Export</td><td><code>POST /api/export/start</code>, <code>/api/export/progress</code>, <code>/api/export/presets/save</code>, <code>/api/export/presets/delete</code>, <code>/api/browse_save</code>; <code>GET /api/export/presets</code></td></tr>
 <tr><td>Library</td><td><code>POST /api/browse_folder</code>, <code>/api/library/load</code>, <code>/thumbnail</code>, <code>/open</code>, <code>/cull</code>, <code>/recent/remove</code>, <code>/export/start</code>, <code>/export/progress</code>; <code>GET /api/library/preview</code></td></tr>
 <tr><td>Focus stacking and panorama</td><td><code>POST /api/stack/browse</code>, <code>/start</code>, <code>/progress</code></td></tr>
 <tr><td>Recent photos</td><td><code>GET /api/recent_photos</code></td></tr>
@@ -282,6 +282,7 @@
 </table></div>
 <p><b>Fit vs fill.</b> Print sizes use <em>fit</em>: the whole photo, never cropped, never enlarged past its own resolution. Instagram and custom sizes use <em>fill</em>: scale to cover, then centre-crop to the exact pixel size (this can enlarge).</p>
 <p><b>What goes into the exported file.</b> The picture is written first; an sRGB colour profile and one EXIF block are then added without decoding it, so they can never change a pixel. This works for JPEG, PNG and 8 or 16-bit TIFF. The EXIF holds Owner, Copyright and Description, the chosen print resolution (also in the JPEG header and PNG's own field), plus (unless switched off) a fixed list of camera fields from the original: make, model, lens, exposure, date and the like. A list of what to keep, not of what to drop, so maker notes, serial numbers and the rotation flag are never copied. GPS location is added only when asked for. The optional output sharpening is an unsharp mask (0.7 px) on brightness, applied after resizing; very faint detail such as grain is left alone.</p>
+<p><b>Watermark, size limit, presets.</b> The watermark (<code>engine/watermark.py</code>) is drawn last, with a system font (Arial or the nearest equivalent), sized from the picture's shorter side. The size limit searches for the highest JPEG quality, down to 30, whose <em>finished</em> file fits, details included; if none does, the export fails and writes nothing. Export presets are kept in <code>export_presets.json</code> in the data root, holding only a known list of settings.</p>
 <div class="why warn"><b>Preview and export are not pixel-identical.</b> Some ops use fixed pixel sizes (sharpen's 2 px radius; focus detection) and RAW preview comes from a half-size decode, so fine detail such as sharpening and noise looks slightly different at full size. Noise reduction compensates for resolution (section 06a); sharpening does not. Judge sharpening and noise at 100 % zoom, and check an export.</div>
 </section>
 
@@ -433,7 +434,7 @@
 
 <section id="tests">
 <h2><span class="n">20</span>Tests</h2>
-<p>The 23 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, focus stacking, culling, recent photos, panorama, the tone curve, clarity, and dehaze, spot removal and lens correction. They run against a throwaway data folder, so your own settings and catalogs are not touched.</p>
+<p>The 24 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, focus stacking, culling, recent photos, panorama, the tone curve, clarity, dehaze, spot removal and lens correction, and watermark, size limit and export presets. They run against a throwaway data folder, so your own settings and catalogs are not touched.</p>
 <div class="why warn"><b>What is not tested.</b> There are no automated tests for the frontend (histogram, overlays, panels were checked by hand in a browser), no end-to-end tests, and no tests against a real camera or a real Ollama model.</div>
 </section>
 
@@ -444,7 +445,7 @@
 <tr><th>Item</th><th>Status</th><th>Detail</th></tr>
 <tr><td>Edit tab beyond stacking</td><td><span class="tag bad">NOT BUILT</span></td><td>Juxtaposition, cutting and opacity blending need a multi-image layer model, which has not been designed.</td></tr>
 <tr><td>Release: print</td><td><span class="tag bad">NOT BUILT</span></td><td>The Physical sub-tab is a placeholder.</td></tr>
-<tr><td>Release: digital</td><td><span class="tag warn">LIMIT</span></td><td>One photo at a time (the Library's Export All does a folder, at quality 95 and full size); colour is sRGB only; no export presets, watermark or file-size limit.</td></tr>
+<tr><td>Release: digital</td><td><span class="tag warn">LIMIT</span></td><td>One photo at a time (the Library's Export All does a folder, at quality 95 and full size); colour is sRGB only; the watermark is text only (no logo) and is not previewed on screen; the size limit is for JPG only; Export All uses none of the watermark, limit or presets.</td></tr>
 <tr><td>Object-aware recolour</td><td><span class="tag bad">NOT BUILT</span></td><td><code>recolor_masked</code> needs a segmentation mask; there is no segmentation model.</td></tr>
 <tr><td>Culling marks</td><td><span class="tag warn">LIMIT</span></td><td>Stored in vibepic's catalog only (no XMP), no bulk clear, previews show the camera's rendering.</td></tr>
 <tr><td>Focus stacking quality</td><td><span class="tag warn">NEW</span></td><td>Not yet validated on a real focus series; see the Focus stacking section for halos, ghosting and noise.</td></tr>

@@ -395,6 +395,9 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 <li><div><b>Output sharpening</b>: Off, Low, Standard or High. Shrinking a photo softens it; this restores the crispness for screen viewing. Try Standard when you resize.</div></li>
 <li><div>Optionally fill in <b>Owner</b>, <b>Copyright</b> and <b>Description</b>. They are written into the file's EXIF.</div></li>
 <li><div><b>Include camera details</b> (on) carries over camera, lens, exposure and date. <b>Include GPS location</b> (off) adds where the photo was taken; leave it off unless you want viewers to know. Serial numbers are never copied.</div></li>
+<li><div><b>Limit file size</b> (JPG only): for sites that cap uploads. vibepic lowers the JPG quality only as far as needed, never below 30, and tells you the quality it used. If the photo still does not fit, nothing is written: choose a smaller size. 1 KB is counted as 1000 bytes.</div></li>
+<li><div><b>Watermark</b>: tick <b>Add a text watermark</b>, then set the text, position, size and opacity. It is white with a soft shadow, drawn after resizing and sharpening. The screen does not preview it, so open an export to check. Very unusual scripts may not render in the system font.</div></li>
+<li><div><b>Preset</b> (top of the panel): <b>Save…</b> stores the current format, size, quality, limit, sharpening, DPI and watermark under a name; choose it later to set them all at once. Saving under an existing name replaces it. Owner, copyright, description and the GPS switch are not stored.</div></li>
 <li><div>Click <b>Export</b>, choose where to save, and watch the progress bar.</div></li>
 </ol>
 <p>Export renders from a fresh full-resolution decode of the original, applying every edit, so it can take several seconds for a large RAW.</p>

@@ -17,13 +17,28 @@ const longEdgeField = document.getElementById("export-long-edge-field");
 const longEdgeInput = document.getElementById("export-long-edge");
 const dpiInput = document.getElementById("export-dpi");
 let chosenDpi = dpiInput.value; // what you typed, kept while a print preset holds 300
+const limitRow = document.getElementById("export-limit-row");
+const limitBox = document.getElementById("export-limit");
+const limitInput = document.getElementById("export-limit-kb");
+const watermarkBox = document.getElementById("export-watermark");
+const watermarkFields = document.getElementById("export-watermark-fields");
+const watermarkText = document.getElementById("export-watermark-text");
 const sharpenSelect = document.getElementById("export-sharpen");
 const cameraBox = document.getElementById("export-camera");
 const locationBox = document.getElementById("export-location");
 
 qualityInput.addEventListener("input", () => { qualityValue.textContent = qualityInput.value; });
 document.querySelectorAll('input[name="export-format"]').forEach(radio =>
-  radio.addEventListener("change", () => { qualityRow.style.display = radio.value === "jpg" ? "flex" : "none"; }));
+  radio.addEventListener("change", () => {
+    // Quality and the size limit only mean something for JPG.
+    qualityRow.style.display = limitRow.style.display = radio.value === "jpg" ? "flex" : "none";
+  }));
+limitBox.addEventListener("change", () => { limitInput.disabled = !limitBox.checked; });
+watermarkBox.addEventListener("change", () => {
+  watermarkFields.style.display = watermarkBox.checked ? "block" : "none";
+  const owner = els.exportOwnerInput.value.trim();
+  if (watermarkBox.checked && !watermarkText.value.trim() && owner) watermarkText.value = `© ${owner}`;
+});
 // Location is part of the camera details, so it goes when they do.
 cameraBox.addEventListener("change", () => {
   locationBox.disabled = !cameraBox.checked;
@@ -207,10 +222,23 @@ els.exportConfirmBtn.addEventListener("click", async () => {
   const formatVal = document.querySelector('input[name="export-format"]:checked').value;
   const fmt = EXPORT_FORMATS[formatVal];
 
-  let target, dpi;
+  let target, dpi, maxKb = null, watermark = null;
   try {
     target = selectedExportTarget();
     dpi = selectedDpi();
+    if (formatVal === "jpg" && limitBox.checked) {
+      maxKb = parseInt(limitInput.value, 10);
+      if (!Number.isFinite(maxKb) || maxKb < 1) throw new Error("Enter a file size limit in KB.");
+    }
+    if (watermarkBox.checked) {
+      if (!watermarkText.value.trim()) throw new Error("Enter the watermark text, or untick the watermark.");
+      watermark = {
+        text: watermarkText.value,
+        position: document.getElementById("export-watermark-position").value,
+        size: Number(document.getElementById("export-watermark-size").value),
+        opacity: Number(document.getElementById("export-watermark-opacity").value),
+      };
+    }
   } catch (e) {
     alert(e.message);
     return;
@@ -240,8 +268,10 @@ els.exportConfirmBtn.addEventListener("click", async () => {
       camera_details: cameraBox.checked,
       keep_location: locationBox.checked,
       dpi,
+      max_kb: maxKb,
+      watermark,
     });
-    await pollJob("/api/export/progress", (job) => {
+    const job = await pollJob("/api/export/progress", (job) => {
       // Rendering alone can be nearly the whole export's duration with no
       // way to subdivide it further - a static bar sitting at 10% for many
       // seconds looks frozen, so show a sweeping animation instead of a
@@ -255,7 +285,8 @@ els.exportConfirmBtn.addEventListener("click", async () => {
       els.exportProgressLabel.textContent = job.current || "";
     });
 
-    alert("Exported to " + path);
+    const lowered = job && job.quality_used < parseInt(qualityInput.value, 10) && maxKb;
+    alert("Exported to " + path + (lowered ? `\nJPG quality was lowered to ${job.quality_used} to fit ${maxKb} KB.` : ""));
   } catch (e) {
     alert("Export failed: " + e.message);
   } finally {

@@ -3,7 +3,7 @@ numpy
 opencv-python-headless
 rawpy
 exifread
-Pillow>=9.1
+Pillow>=10.1
 
 # Native file/folder/save dialogs are selected at runtime:
 # - macOS uses built-in osascript, so no pip package is needed.

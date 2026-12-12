@@ -486,6 +486,14 @@
     <div id="export-panel">
       <div id="export-body">
       <div>
+        <div class="export-label">Preset</div>
+        <div id="export-preset-row">
+          <select id="export-preset-select" title="Saved export settings"></select>
+          <button id="export-preset-save" type="button" title="Save the settings below under a name">Save…</button>
+          <button id="export-preset-delete" type="button" title="Delete the selected preset" disabled>Delete</button>
+        </div>
+      </div>
+      <div>
         <div class="export-label">Format</div>
         <div class="export-radio-group">
           <label><input type="radio" name="export-format" value="jpg" checked /> JPG</label>
@@ -496,6 +504,11 @@
           <label for="export-quality">JPG quality</label>
           <input id="export-quality" type="range" min="50" max="100" step="1" value="95" />
           <output id="export-quality-value">95</output>
+        </div>
+        <div id="export-limit-row">
+          <label class="export-check"><input type="checkbox" id="export-limit" /> Limit file size to</label>
+          <input id="export-limit-kb" type="number" min="1" step="1" value="2000" disabled />
+          <span>KB</span>
         </div>
         <div class="export-note">Every export is tagged with the sRGB colour profile.</div>
       </div>
@@ -535,6 +548,34 @@
           <option value="high">High</option>
         </select>
         <div class="export-note">For screen viewing, applied after resizing.</div>
+      </div>
+      <div>
+        <div class="export-label">Watermark</div>
+        <label class="export-check"><input type="checkbox" id="export-watermark" /> Add a text watermark</label>
+        <div id="export-watermark-fields">
+          <div class="export-field">
+            <label for="export-watermark-text">Text</label>
+            <input id="export-watermark-text" type="text" maxlength="120" placeholder="© Your Name" />
+          </div>
+          <div class="export-field">
+            <label for="export-watermark-position">Position</label>
+            <select id="export-watermark-position">
+              <option value="bottom-right">Bottom right</option>
+              <option value="bottom-left">Bottom left</option>
+              <option value="top-right">Top right</option>
+              <option value="top-left">Top left</option>
+              <option value="center">Centre</option>
+            </select>
+          </div>
+          <div class="export-field">
+            <label for="export-watermark-size">Size</label>
+            <input id="export-watermark-size" type="range" min="1.5" max="10" step="0.5" value="3.5" />
+          </div>
+          <div class="export-field">
+            <label for="export-watermark-opacity">Opacity</label>
+            <input id="export-watermark-opacity" type="range" min="10" max="100" step="5" value="60" />
+          </div>
+        </div>
       </div>
       <div>
         <div class="export-label">Copyright / Owner Details</div>

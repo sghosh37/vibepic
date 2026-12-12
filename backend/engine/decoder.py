@@ -17,6 +17,8 @@ try:
 except ImportError:
     RAWPY_AVAILABLE = False
 
+MIN_LIMITED_QUALITY = 30  # below this a JPEG looks visibly broken
+
 RAW_EXTENSIONS = {".arw", ".cr2", ".cr3", ".nef", ".dng", ".raf", ".orf", ".rw2"}
 
 
@@ -74,7 +76,7 @@ def load_image(path: str, half_size: bool = False) -> np.ndarray:
 def save_image(img: np.ndarray, path: str, quality: int = 95,
                exif_overrides: dict | None = None, bit_depth: int = 8,
                source_path: str | None = None, keep_location: bool = False,
-               dpi: int | None = None) -> None:
+               dpi: int | None = None, max_bytes: int | None = None) -> int:
     """Save float32 RGB [0, 1] to a standard output format (jpg/png/tiff).
 
     bit_depth=16 is TIFF-only (Photoshop/Lightroom-compatible full-precision
@@ -83,6 +85,10 @@ def save_image(img: np.ndarray, path: str, quality: int = 95,
 
     source_path: the original photo, to carry its camera details (and, only
     with keep_location, where it was taken) into the new file.
+
+    max_bytes: JPEG only. Lower the quality as far as needed (never below
+    MIN_LIMITED_QUALITY) to fit, or raise without writing anything.
+    Returns the quality used.
     """
     from . import metadata  # deferred: avoids decoder<->metadata<->library import cycle
     ext = os.path.splitext(path)[1].lower()
@@ -92,14 +98,43 @@ def save_image(img: np.ndarray, path: str, quality: int = 95,
     else:
         out = np.clip(img * 255.0, 0, 255).astype(np.uint8)
     bgr = cv2.cvtColor(out, cv2.COLOR_RGB2BGR)
-    params = [cv2.IMWRITE_JPEG_QUALITY, quality] if ext in (".jpg", ".jpeg") else []
+    jpeg = ext in (".jpg", ".jpeg")
     # Read before writing, in case the export replaces the original.
     camera = metadata.read_camera_details(source_path, keep_location) if source_path else None
-    ok = cv2.imwrite(path, bgr, params)
-    if not ok:
-        raise IOError(f"Failed to write image: {path}")
 
-    metadata.embed(path, exif_overrides, camera, dpi)
+    def write(target: str, q: int) -> None:
+        if not cv2.imwrite(target, bgr, [cv2.IMWRITE_JPEG_QUALITY, q] if jpeg else []):
+            raise IOError(f"Failed to write image: {path}")
+        metadata.embed(target, exif_overrides, camera, dpi)
+
+    if not (jpeg and max_bytes):
+        write(path, quality)
+        return quality
+
+    # The limit covers the finished file, details and all, so each try is a
+    # whole write, to one side until the right quality is known.
+    trial, best = path + ".part" + ext, path + ".best" + ext
+    low, high, chosen = min(MIN_LIMITED_QUALITY, quality), quality, None
+    try:
+        q = quality  # most photos fit as asked; try that first
+        while low <= high:
+            write(trial, q)
+            if os.path.getsize(trial) <= max_bytes:
+                os.replace(trial, best)
+                chosen, low = q, q + 1
+            else:
+                high = q - 1
+            q = (low + high) // 2
+        if chosen is None:
+            h, w = img.shape[:2]
+            raise ValueError(f"Cannot fit this photo in {max_bytes // 1000} KB at {w} x {h} px. "
+                             "Choose a smaller size or a larger limit.")
+        os.replace(best, path)
+    finally:
+        for leftover in (trial, best):
+            if os.path.exists(leftover):
+                os.remove(leftover)
+    return chosen
 
 
 _SHARPEN_AMOUNTS = {"low": 0.4, "standard": 0.7, "high": 1.1}

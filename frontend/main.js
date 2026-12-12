@@ -13,6 +13,7 @@ import "./tabs/release.js";
 import "./tabs/tether.js";
 import "./tabs/recent.js";
 import "./tabs/release/digital.js";
+import "./tabs/release/export-presets.js";
 import { fetchAppState, restoreFromAppState, refreshDataRootLabel } from "./bootstrap.js";
 
 // --- startup ---
