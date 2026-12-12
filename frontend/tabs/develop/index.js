@@ -30,13 +30,15 @@ import "./export-modal.js";
 import "./metadata-modal.js";
 import "./presets.js";
 import "./tone-curve.js";
+import "./spots.js";
 import { syncClipOverlay } from "./histogram.js";
 import { syncBeforeOverlay } from "./compare.js";
 import { syncRangeOverlay } from "./masks/range-overlay.js";
 
 export function enableDevelopControls() {
   [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn, els.lassoToolBtn, els.gradientToolBtn, els.radialToolBtn,
-    document.getElementById("range-lum-tool-btn"), document.getElementById("range-color-tool-btn")].forEach(el => el.disabled = false);
+    document.getElementById("range-lum-tool-btn"), document.getElementById("range-color-tool-btn"),
+    document.getElementById("spot-tool-btn"), document.getElementById("spot-clear-btn")].forEach(el => el.disabled = false);
   els.aiProposalModal.classList.remove("open");
   els.aiStatus.textContent = "";
   els.sliders.forEach(row => {
@@ -207,12 +209,11 @@ function commitSliderValue(row, value) {
 
   clearTimeout(debounceTimer);
   debounceTimer = setTimeout(async () => {
-    // combined-param ops (white_balance, shadows_highlights) need both params sent together
-    const partner = els.sliders.find(r => r.dataset.op === opType && r !== row);
+    // ops with several sliders (white balance, lens correction, ...) send them all together
     const params = { [param]: clamped };
-    if (partner) {
-      params[partner.dataset.param] = parseFloat(partner.querySelector('input[type=range]').value);
-    }
+    els.sliders.filter(r => r.dataset.op === opType && r !== row).forEach(r => {
+      params[r.dataset.param] = parseFloat(r.querySelector('input[type=range]').value);
+    });
     const data = await post("/api/adjust", { type: opType, params });
     applyLightweightUpdate(data);
   }, 120);

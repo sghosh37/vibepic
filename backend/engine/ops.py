@@ -15,6 +15,7 @@ import numpy as np
 import cv2
 
 from .color_analysis import BAND_WIDTH_DEG
+from .retouch import dehaze, guided_filter, lens_correction, spot_removal
 
 
 def exposure(img: np.ndarray, stops: float) -> np.ndarray:
@@ -162,23 +163,6 @@ _DENOISE_GAMMA = 2.2
 _DENOISE_REF_PX = 6000.0   # long edge at which "Luminance 100" means full strength
 
 
-def _smooth_keeping_edges(lum: np.ndarray, radius: int, eps: float) -> np.ndarray:
-    """Guided filter (He et al.): smooths texture but keeps strong edges, so
-    boosting the difference does not leave halos. The coefficients are worked
-    out on a smaller copy, which is much faster and looks the same."""
-    h, w = lum.shape
-    step = max(1, radius // 8)
-    small = cv2.resize(lum, (max(1, w // step), max(1, h // step)), interpolation=cv2.INTER_AREA)
-    size = (2 * max(1, radius // step) + 1,) * 2
-    mean = cv2.boxFilter(small, -1, size)
-    variance = cv2.boxFilter(small * small, -1, size) - mean * mean
-    a = variance / (variance + eps)
-    b = mean - a * mean
-    a = cv2.resize(cv2.boxFilter(a, -1, size), (w, h), interpolation=cv2.INTER_LINEAR)
-    b = cv2.resize(cv2.boxFilter(b, -1, size), (w, h), interpolation=cv2.INTER_LINEAR)
-    return a * lum + b
-
-
 def clarity(img: np.ndarray, amount: float = 0.0) -> np.ndarray:
     """amount: -100..100. Local contrast, mostly in the mid-tones: positive gives
     texture more bite, negative softens it. The radius follows the image size,
@@ -188,7 +172,7 @@ def clarity(img: np.ndarray, amount: float = 0.0) -> np.ndarray:
     img = img.astype(np.float32)
     lum = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
     radius = max(2, round(0.015 * max(lum.shape)))
-    detail = lum - _smooth_keeping_edges(lum, radius, eps=0.005)
+    detail = lum - guided_filter(lum, lum, radius, eps=0.005)
     strength = amount / 100.0 * (1.5 if amount > 0 else 0.8)
     # Leave black, white and especially dim areas alone: boosting there mostly boosts grain.
     shadows = np.clip((lum - 0.05) / 0.3, 0.0, 1.0)
@@ -738,6 +722,9 @@ def tone_curve(img: np.ndarray, rgb=None, red=None, green=None, blue=None) -> np
 OP_REGISTRY = {
     "tone_curve": tone_curve,
     "clarity": clarity,
+    "dehaze": dehaze,
+    "spot_removal": spot_removal,
+    "lens_correction": lens_correction,
     "exposure": exposure,
     "white_balance": white_balance,
     "contrast": contrast,

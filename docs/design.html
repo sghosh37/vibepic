@@ -135,7 +135,8 @@
 <tr><td><code>backend/engine/tether.py</code></td><td>Client for digiCamControl's web API.</td></tr>
 <tr><td><code>frontend/</code></td><td><code>index.html</code>, <code>main.js</code>, <code>bootstrap.js</code>, <code>styles/*.css</code>, <code>core/*.js</code>, <code>tabs/*.js</code>, <code>tabs/develop/*.js</code>. No bundler, no npm.</td></tr>
 <tr><td><code>backend/engine/panorama.py</code></td><td>Stitches overlapping frames; runs through the same background job.</td></tr>
-<tr><td><code>tests/</code></td><td>21 plain Python scripts. No test framework.</td></tr>
+<tr><td><code>backend/engine/retouch.py</code></td><td>Dehaze, spot removal, lens correction, and the shared guided filter.</td></tr>
+<tr><td><code>tests/</code></td><td>22 plain Python scripts. No test framework.</td></tr>
 </table></div>
 <p>Dependencies (<code>requirements.txt</code>): <code>numpy</code>, <code>opencv-python-headless</code>, <code>rawpy</code>, <code>exifread</code>, <code>Pillow</code>. Native file dialogs use <code>osascript</code> on macOS and <code>tkinter</code> on Windows and Linux.</p>
 </section>
@@ -147,6 +148,7 @@
 <tr><th>Group</th><th>Routes</th></tr>
 <tr><td>Opening photos</td><td><code>POST /api/browse</code> (native file dialog), <code>/api/load</code></td></tr>
 <tr><td>Reading state</td><td><code>GET /api/ops</code>, <code>/api/app_state</code>, <code>/api/settings</code>, <code>/api/metadata</code>, <code>/api/color_bands</code>, <code>/api/skin_regions</code>, <code>/api/export/dimensions</code></td></tr>
+<tr><td>Spot removal</td><td><code>POST /api/spot/toggle</code>, <code>/clear</code>, <code>/overlay</code></td></tr>
 <tr><td>Slider edits</td><td><code>POST /api/adjust</code> (set or update the one slider-owned op of a type)</td></tr>
 <tr><td>Layered edits</td><td><code>POST /api/op/add</code>, <code>/api/op/update</code>, <code>/api/op/remove</code>, <code>/api/op/toggle</code></td></tr>
 <tr><td>Colour &amp; skin</td><td><code>POST /api/color_bands/adjust</code>, <code>/api/mask/color_bands</code>, <code>/api/mask/overlay</code>, <code>/api/skin_regions/adjust</code></td></tr>
@@ -183,11 +185,11 @@
 
 <div class="diagram">
   <div class="cap">FIG 2 · HOW A PICTURE IS MADE (EditStack.render)</div>
-  <svg viewBox="0 0 880 150" role="img" aria-label="Decode, then denoise first, then every other op in stored order, then clip to the range and resize">
+  <svg viewBox="0 0 880 150" role="img" aria-label="Decode, then noise reduction, spots, lens and dehaze, then every other op in stored order, then clip to the range and resize">
     <defs><marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5a6876"/></marker></defs>
     <rect class="box" x="10" y="40" width="130" height="60" rx="8"/><text x="75" y="67" text-anchor="middle" font-size="14">Decode</text><text x="75" y="86" text-anchor="middle" font-size="11" class="dim">float32 RGB, 0–1</text>
     <path d="M142 70 L178 70" stroke="#5a6876" stroke-width="1.5" fill="none" marker-end="url(#arr2)"/>
-    <rect class="box" x="180" y="40" width="130" height="60" rx="8"/><rect class="acc" x="180" y="40" width="130" height="60" rx="8"/><text x="245" y="67" text-anchor="middle" font-size="14">Noise reduction</text><text x="245" y="86" text-anchor="middle" font-size="11" class="dim">always first</text>
+    <rect class="box" x="180" y="40" width="130" height="60" rx="8"/><rect class="acc" x="180" y="40" width="130" height="60" rx="8"/><text x="245" y="67" text-anchor="middle" font-size="14">Repair ops</text><text x="245" y="86" text-anchor="middle" font-size="11" class="dim">always first</text>
     <path d="M312 70 L348 70" stroke="#5a6876" stroke-width="1.5" fill="none" marker-end="url(#arr2)"/>
     <rect class="box" x="350" y="40" width="290" height="60" rx="8"/><text x="495" y="67" text-anchor="middle" font-size="14">Every other enabled op</text><text x="495" y="86" text-anchor="middle" font-size="11" class="dim">in the order they were added</text>
     <path d="M642 70 L678 70" stroke="#5a6876" stroke-width="1.5" fill="none" marker-end="url(#arr2)"/>
@@ -197,11 +199,11 @@
 
 <h3>Two kinds of op</h3>
 <div class="grid2">
-  <div class="box"><h4>Slider-owned ("singleton")</h4><p>Exposure, White Balance, Contrast, Saturation, Shadows &amp; Highlights, Sharpen, Focus Sharpen, Noise Reduction, Transform, Crop. There is at most one of each. Moving a slider updates that op in place (<code>/api/adjust</code>) instead of piling up new ones.</p></div>
+  <div class="box"><h4>Slider-owned ("singleton")</h4><p>Exposure, White Balance, Contrast, Saturation, Shadows &amp; Highlights, Sharpen, Focus Sharpen, Noise Reduction, Transform, Crop, Tone Curve, Clarity, Dehaze, Spot Removal, Lens Correction. There is at most one of each. Moving a slider updates that op in place (<code>/api/adjust</code>) instead of piling up new ones.</p></div>
   <div class="box"><h4>Layered</h4><p>Masks, Color Mixer bands, Skin &amp; Lips, and anything the AI bar produced. Each is its own op with its own id, added with <code>/api/op/add</code>, and individually removable. An AI edit of a slider type (say Exposure) is a layered op, so it never silently moves your own slider.</p></div>
 </div>
 <p>An op counts as slider-owned only if its type is in <code>SINGLETON_OP_TYPES</code>, it has no mask, and it has no <code>source_command</code>.</p>
-<p><b>Order rule.</b> The stored order is the order edits were made, and the stack keeps it. The single exception is <code>denoise</code>: <code>EditStack.render</code> sorts it to the front at render time (a stable sort, so everything else keeps its order). Noise reduction has to see the raw noise before exposure or contrast amplify it, and before crop or transform resample it.</p>
+<p><b>Order rule.</b> The stored order is the order edits were made, and the stack keeps it. Four ops are the exception: at render time they are sorted to the front, in this order: <code>denoise</code>, <code>spot_removal</code>, <code>lens_correction</code>, <code>dehaze</code> (a stable sort, so everything else keeps its order). Noise reduction has to see the raw noise, spots are positions on the untouched frame, and the lens and haze are corrected before tone, crop or straighten.</p>
 </section>
 
 <section id="ops">
@@ -212,6 +214,9 @@
 <tr><td><code>exposure</code></td><td>stops −3…3</td><td>Multiplies every channel by <code>2^stops</code>, then clips to 0–1.</td></tr>
 <tr><td><code>tone_curve</code></td><td>rgb, red, green, blue: up to 16 points each in the editor</td><td>A monotone cubic curve through the points (no overshoot), applied by a 65536-entry table: the rgb curve first, then each channel's own. Flat beyond the first and last point. The editor draws the same maths.</td></tr>
 <tr><td><code>clarity</code></td><td>−100…100</td><td>Local contrast on brightness. A guided filter (radius 1.5 % of the longest side, so preview and export match) separates texture from strong edges, to avoid halos; the difference is added or removed, mostly in mid-tones. Very dark areas are left alone so grain is not boosted. All three channels get the same shift.</td></tr>
+<tr><td><code>dehaze</code></td><td>−100…100</td><td>Positive removes haze with the dark channel prior, refined with a guided filter. Negative blends towards the haze colour.</td></tr>
+<tr><td><code>spot_removal</code></td><td>list of spots: position, radius, source</td><td>Copies a nearby patch chosen automatically when the spot is clicked, fitted to the surrounding brightness gradient, with a soft edge. Positions are fractions of the untouched frame; clicks are mapped back through lens, straighten and crop. Not copied between photos.</td></tr>
+<tr><td><code>lens_correction</code></td><td>distortion, vignetting, red/cyan, blue/yellow −100…100</td><td>Manual radial model, set by eye; no lens profiles. Distortion keeps the frame filled. Fringe sliders rescale one channel very slightly.</td></tr>
 <tr><td><code>white_balance</code></td><td>temp −100…100, tint −100…100</td><td>Temp scales red by <code>1+0.3·t</code> and blue by <code>1−0.3·t</code>. Tint scales green by <code>1−0.2·g</code>. A simple channel gain, not a colour-temperature model.</td></tr>
 <tr><td><code>contrast</code></td><td>−100…100</td><td><code>(x − 0.5)·(1 + amount/100) + 0.5</code>. Pivots on mid grey.</td></tr>
 <tr><td><code>saturation</code></td><td>−100…100</td><td>Scales HSV saturation by <code>1 + amount/100</code>.</td></tr>
@@ -428,7 +433,7 @@
 
 <section id="tests">
 <h2><span class="n">20</span>Tests</h2>
-<p>The 21 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, focus stacking, culling, recent photos, panorama, the tone curve, and clarity. They run against a throwaway data folder, so your own settings and catalogs are not touched.</p>
+<p>The 22 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, focus stacking, culling, recent photos, panorama, the tone curve, clarity, and dehaze, spot removal and lens correction. They run against a throwaway data folder, so your own settings and catalogs are not touched.</p>
 <div class="why warn"><b>What is not tested.</b> There are no automated tests for the frontend (histogram, overlays, panels were checked by hand in a browser), no end-to-end tests, and no tests against a real camera or a real Ollama model.</div>
 </section>
 
@@ -444,7 +449,9 @@
 <tr><td>Focus stacking quality</td><td><span class="tag warn">NEW</span></td><td>Not yet validated on a real focus series; see the Focus stacking section for halos, ghosting and noise.</td></tr>
 <tr><td>Panorama</td><td><span class="tag warn">LIMIT</span></td><td>No parallax correction, no vignetting or white balance matching, no manual control points.</td></tr>
 <tr><td>HDR merge</td><td><span class="tag bad">NOT BUILT</span></td><td>Idea only.</td></tr>
-<tr><td>Spot removal, lens correction, dehaze</td><td><span class="tag bad">NOT BUILT</span></td><td>Common in other editors; absent here.</td></tr>
+<tr><td>Spot removal</td><td><span class="tag warn">LIMIT</span></td><td>Source patch cannot be chosen by hand; unreliable across busy detail; no brush strokes, only circles.</td></tr>
+<tr><td>Lens correction</td><td><span class="tag warn">LIMIT</span></td><td>Manual only, no lens profiles. Changing distortion after drawing a mask moves the photo under the mask.</td></tr>
+<tr><td>Dehaze</td><td><span class="tag warn">NEW</span></td><td>Tested on artificial haze only.</td></tr>
 <tr><td>Library lists RAW only</td><td><span class="tag warn">BY DESIGN</span></td><td>JPEG/PNG/TIFF files are opened with Browse Photo, which uses a separate sidecar recipe.</td></tr>
 <tr><td>Colour maths is display-referred</td><td><span class="tag warn">LIMIT</span></td><td>See the note in section 06a. Results are repeatable but not Adobe-compatible.</td></tr>
 <tr><td>Preview ≠ export at fine detail</td><td><span class="tag warn">LIMIT</span></td><td>Half-size RAW decode and fixed-pixel sharpening (section 09).</td></tr>

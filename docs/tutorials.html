@@ -35,6 +35,7 @@
     <li><a href="#mixer">Color Mixer</a></li>
     <li><a href="#masks">Local edits with masks</a></li>
     <li><a href="#skin">Skin &amp; Lips</a></li>
+    <li><a href="#retouch">Spots &amp; lens</a></li>
     <li><a href="#geometry">Straighten, keystone &amp; crop</a></li>
     <li><a href="#history">History &amp; undo</a></li>
     <li><a href="#presets">Copy, paste &amp; presets</a></li>
@@ -57,8 +58,8 @@
   <p class="lede">Step-by-step guides for every feature that works today, written from the interface as it is on <code>main</code>. Each tutorial says what to click, what happens, and where the feature stops being useful.</p>
   <div class="facts">
     <span><b>Beginner</b> sections 01–05</span>
-    <span><b>Editing</b> sections 06–14</span>
-    <span><b>Workflow</b> sections 15–21</span>
+    <span><b>Editing</b> sections 06–15</span>
+    <span><b>Workflow</b> sections 16–22</span>
   </div>
 </header>
 
@@ -86,7 +87,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 <h3>Optional extras</h3>
 <div class="grid2">
   <div class="box"><h4>AI command bar</h4><p>Install <a href="https://ollama.com">Ollama</a>, then run <code>ollama pull qwen2.5:7b</code>. It runs locally; no account or key. Without it, only the AI bar is unavailable.</p></div>
-  <div class="box"><h4>Tethered shooting</h4><p>Install <a href="https://digicamcontrol.com/">digiCamControl</a>, enable its web server, and connect a Canon camera. See <a href="#tether">tutorial 19</a>.</p></div>
+  <div class="box"><h4>Tethered shooting</h4><p>Install <a href="https://digicamcontrol.com/">digiCamControl</a>, enable its web server, and connect a Canon camera. See <a href="#tether">tutorial 20</a>.</p></div>
 </div>
 </section>
 
@@ -179,6 +180,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 <tr><td>Tint</td><td>−100 to 100</td><td>Green to magenta.</td></tr>
 <tr><td>Saturation</td><td>−100 to 100</td><td>Colour strength for the whole photo.</td></tr>
 <tr><td>Clarity</td><td>−100 to 100</td><td>Right gives texture in lit areas more bite; left softens it. Very dark areas are left alone. Judge it zoomed in.</td></tr>
+<tr><td>Dehaze</td><td>−100 to 100</td><td>Right clears haze and mist and deepens colour; left adds haze.</td></tr>
 <tr><td>Sharpen</td><td>0 to 100</td><td>Crispen detail everywhere.</td></tr>
 <tr><td>Focus Sharpen</td><td>0 to 100</td><td>Sharpen only what is already in focus, leaving a soft background clean.</td></tr>
 </table></div>
@@ -294,8 +296,27 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 <div class="why warn">Detection is a lightweight colour-and-shape heuristic, not a face-recognition model. It can miss skin in strange light and can pick up skin-coloured objects. If a region looks wrong, ignore it, or use a Lasso mask instead.</div>
 </section>
 
+<section id="retouch">
+<h2><span class="n">13</span>Spots and lens correction</h2>
+<p>Open <b>Retouch &amp; Lens</b> in Develop.</p>
+<h3>Remove dust and marks</h3>
+<ol class="steps">
+<li><div>Click <b>Remove Spots</b> and set <b>Size</b> so the circle just covers the blemish. Zoom in for small ones.</div></li>
+<li><div>Click the blemish. vibepic picks a clean patch nearby and blends it in.</div></li>
+<li><div>Not happy? Click its ring to bring it back, then try another size. <b>Clear</b> removes all of them; undo works too. <kbd>Esc</kbd> finishes.</div></li>
+</ol>
+<div class="why warn">Best on smooth areas such as sky, walls and backdrops. You cannot pick the source patch yourself. Spots are not copied to other photos.</div>
+<h3>Lens correction</h3>
+<ul>
+<li><b>Distortion:</b> right straightens bulging lines, left pinched ones. Use a straight edge near the frame border as your guide.</li>
+<li><b>Vignetting:</b> right brightens dark corners, left darkens them.</li>
+<li><b>Red fringe, Blue fringe:</b> zoom into a high-contrast edge near a corner and move until the colour line closes.</li>
+</ul>
+<div class="why">Set distortion before drawing masks, since changing it later moves the photo under them. There are no automatic lens profiles.</div>
+</section>
+
 <section id="geometry">
-<h2><span class="n">13</span>Straighten, keystone &amp; crop</h2>
+<h2><span class="n">14</span>Straighten, keystone &amp; crop</h2>
 <p>Open the <b>Transform</b> group.</p>
 <div class="tbl"><table>
 <tr><th>Slider</th><th>Does</th></tr>
@@ -309,7 +330,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="history">
-<h2><span class="n">14</span>History &amp; undo</h2>
+<h2><span class="n">15</span>History &amp; undo</h2>
 <ul>
 <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redoes. The ↶ ↷ buttons in the toolbar do the same. (On a Mac use <kbd>Cmd</kbd>.)</li>
 <li>Open the <b>History</b> group to see <b>every</b> change with a name (for example "Exposure" or "Transform: Rotate") and a time. Click any line to jump back to that moment.</li>
@@ -321,7 +342,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="presets">
-<h2><span class="n">15</span>Copy, paste &amp; presets</h2>
+<h2><span class="n">16</span>Copy, paste &amp; presets</h2>
 <h3>Apply one photo's look to another</h3>
 <ol class="steps">
 <li><div>Edit a photo until you like it. Open <b>Presets &amp; Sync</b>.</div></li>
@@ -344,7 +365,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="ai">
-<h2><span class="n">16</span>AI command bar</h2>
+<h2><span class="n">17</span>AI command bar</h2>
 <p><b>Set-up needed once:</b> Ollama running with a model pulled (see tutorial 01). Everything runs on your computer.</p>
 <ol class="steps">
 <li><div>With a photo open, type a request at the bottom: <code>make the yellow pop</code>, <code>a bit warmer</code>, <code>darker and more contrast</code>. Click <b>Ask</b>.</div></li>
@@ -357,7 +378,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="export">
-<h2><span class="n">17</span>Export</h2>
+<h2><span class="n">18</span>Export</h2>
 <ol class="steps">
 <li><div>Click <b>Export Photo</b> (bottom right).</div></li>
 <li><div><b>Format:</b> JPG, PNG, or TIFF 16-bit (full precision, for Photoshop or Lightroom).</div></li>
@@ -376,7 +397,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="info">
-<h2><span class="n">18</span>Photo Info (metadata)</h2>
+<h2><span class="n">19</span>Photo Info (metadata)</h2>
 <ol class="steps">
 <li><div>Click <b>Photo Info…</b> at the bottom.</div></li>
 <li><div>You see every EXIF field in the file: camera, lens, exposure, date and more.</div></li>
@@ -386,7 +407,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="tether">
-<h2><span class="n">19</span>Tethered shooting</h2>
+<h2><span class="n">20</span>Tethered shooting</h2>
 <p>Shoot from the computer and watch each frame arrive. Tested with a <b>Canon 1500D</b> only.</p>
 <ol class="steps">
 <li><div>Install digiCamControl and connect the camera by USB. <b>Open the digiCamControl window and leave it running</b>.</div></li>
@@ -402,7 +423,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="stacking">
-<h2><span class="n">20</span>Focus stacking</h2>
+<h2><span class="n">21</span>Focus stacking</h2>
 <p>Close up, only a few millimetres may be sharp. Take several shots focused at different depths and merge them. Use it for plants, macro, products, or a near flower with far mountains. Skip it if the subject moves, or if one shot at f/8 is already sharp everywhere.</p>
 <h3>Shoot the series</h3>
 <ol class="steps">
@@ -422,7 +443,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="panorama">
-<h2><span class="n">21</span>Panorama</h2>
+<h2><span class="n">22</span>Panorama</h2>
 <p>Join overlapping shots into one wide or tall image.</p>
 <h3>Shoot the sweep</h3>
 <ol class="steps">
@@ -441,7 +462,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="recipes">
-<h2><span class="n">22</span>Worked examples</h2>
+<h2><span class="n">23</span>Worked examples</h2>
 <h3>A. Moody low-key plant photo from a dark RAW</h3>
 <ol class="steps">
 <li><div>Open the RAW. It looks nearly black: the camera exposed for the bright rim light.</div></li>
@@ -468,7 +489,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="keys">
-<h2><span class="n">23</span>Keyboard shortcuts</h2>
+<h2><span class="n">24</span>Keyboard shortcuts</h2>
 <div class="tbl"><table>
 <tr><th>Keys</th><th>Action</th><th>Where</th></tr>
 <tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd></td><td>Undo</td><td>Develop</td></tr>
@@ -486,7 +507,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 </section>
 
 <section id="trouble">
-<h2><span class="n">24</span>Troubleshooting</h2>
+<h2><span class="n">25</span>Troubleshooting</h2>
 <div class="tbl"><table>
 <tr><th>Problem</th><th>Try this</th></tr>
 <tr><td><code>python run.py</code> shows "ModuleNotFoundError"</td><td>The virtual environment is not active, or packages were installed into another Python. Activate <code>.venv</code> and run <code>python -m pip install -r requirements.txt</code>.</td></tr>
@@ -495,7 +516,7 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 <tr><td>My edits are not there when I reopen a photo</td><td>You may have opened it by the other route (Browse Photo versus Library). Each keeps separate edits.</td></tr>
 <tr><td>The photo looks different after export</td><td>Compare at 100 %. Sharpening and noise differ slightly between the preview and the full-size render.</td></tr>
 <tr><td>AI bar says it cannot reach Ollama</td><td>Install Ollama, run <code>ollama pull qwen2.5:7b</code>, and make sure it is running. Everything else works without it.</td></tr>
-<tr><td>Tether banner stays unconnected</td><td>See tutorial 19: digiCamControl window open, webserver on, port 5513 free.</td></tr>
+<tr><td>Tether banner stays unconnected</td><td>See tutorial 20: digiCamControl window open, webserver on, port 5513 free.</td></tr>
 <tr><td>Sliders feel laggy with Noise Reduction on</td><td>Expected: each update is processed on a large image. Set the denoise sliders last, or on a smaller zoom.</td></tr>
 <tr><td>Something else is broken</td><td>Please open an issue at <a href="https://github.com/sghosh37/vibepic/issues">github.com/sghosh37/vibepic/issues</a> with what you did and what you saw.</td></tr>
 </table></div>

@@ -21,7 +21,8 @@ import cv2
 import numpy as np
 
 from backend.engine.decoder import load_image, is_raw, resize_to_fit, resize_to_fill, save_image
-from backend.engine.edit_stack import EditStack, EditOp
+from backend.engine.edit_stack import EditStack, EditOp, render_order
+from backend.engine.retouch import spot_removal
 from backend.engine import library, catalog, tether
 from backend.api import app_state, recent, presets
 
@@ -45,6 +46,7 @@ SKIN_TONE_DEFAULTS = {
 SINGLETON_OP_TYPES = {
     "exposure", "white_balance", "contrast", "saturation",
     "shadows_highlights", "sharpen", "focus_sharpen", "denoise", "transform", "crop", "tone_curve", "clarity",
+    "dehaze", "spot_removal", "lens_correction",
 }
 
 
@@ -73,6 +75,9 @@ OP_DISPLAY_NAMES = {
     "denoise": "Noise Reduction",
     "tone_curve": "Tone Curve",
     "clarity": "Clarity",
+    "dehaze": "Dehaze",
+    "spot_removal": "Spot Removal",
+    "lens_correction": "Lens Correction",
     "transform": "Transform",
     "crop": "Crop",
     "local_adjust": "Mask: Lasso",
@@ -85,6 +90,8 @@ OP_DISPLAY_NAMES = {
 }
 FIELD_LABELS = {
     "denoise": {"luminance": "Luminance", "color": "Color"},
+    "lens_correction": {"distortion": "Distortion", "vignetting": "Vignetting",
+                        "red_cyan": "Red/Cyan", "blue_yellow": "Blue/Yellow"},
     "tone_curve": {"rgb": "RGB", "red": "Red", "green": "Green", "blue": "Blue"},
     "white_balance": {"temp_shift": "Temp", "tint_shift": "Tint"},
     "shadows_highlights": {"shadow_lift": "Shadows", "highlight_recovery": "Highlights"},
@@ -739,6 +746,8 @@ class Session:
         for o in self.stack.ops:
             if o.mask_ref is not None:
                 continue
+            if o.type == "spot_removal":  # spots belong to this one photo
+                continue
             if not include_geometry and o.type in self.GEOMETRY_OP_TYPES:
                 continue
             out.append({
@@ -886,7 +895,7 @@ class Session:
     def _range_selection(self, op: EditOp, src: np.ndarray) -> tuple[np.ndarray, np.ndarray, list[EditOp]]:
         """(image as it reaches this range mask, its selection, the ops after it)."""
         from backend.engine.ops import RANGE_MASK_KEYS, range_mask
-        ordered = sorted(self.stack.ops, key=lambda o: o.type != "denoise")  # same order as render
+        ordered = render_order(self.stack.ops)
         index = next(i for i, o in enumerate(ordered) if o.id == op.id)
         if self._has_skin_tone_ops():
             self._ensure_skin_regions()
@@ -915,6 +924,89 @@ class Session:
         ok, buf = cv2.imencode(".png", rgba)
         if not ok:
             raise RuntimeError("Failed to encode mask overlay")
+        return base64.b64encode(buf.tobytes()).decode("ascii")
+
+    # ---- spot removal ----
+    def _through_geometry(self, plane: np.ndarray) -> np.ndarray:
+        """Carry an image in source coordinates through lens distortion, crop and
+        straighten, so it lines up with what is on screen."""
+        ops = []
+        for o in render_order(self.stack.ops):
+            if not o.enabled:
+                continue
+            if o.type in ("transform", "crop"):
+                ops.append(o)
+            elif o.type == "lens_correction" and o.params.get("distortion"):
+                ops.append(EditOp.new(o.type, {"distortion": o.params["distortion"]}))
+        geometry = EditStack(self.stack.source_path)
+        geometry.ops = ops
+        return geometry.render(source_img=plane)
+
+    def _spots(self) -> tuple[EditOp | None, list[dict]]:
+        op = next((o for o in self.stack.ops if o.type == "spot_removal"), None)
+        return op, list(op.params.get("spots", [])) if op else []
+
+    def toggle_spot(self, x: float, y: float, size: float) -> dict:
+        """Click at (x, y), fractions of the shown preview: remove the spot under
+        the pointer from the list, or add one there. size: radius as a fraction
+        of the photo's longer side."""
+        from backend.engine.retouch import choose_source, spot_pixels
+        self._require_loaded()
+        x, y = min(1.0, max(0.0, float(x))), min(1.0, max(0.0, float(y)))
+        size = min(0.08, max(0.001, float(size)))
+        src = self._preview_source()
+        h, w = src.shape[:2]
+        coords = np.ones((h, w, 3), np.float32)  # each pixel knows where it came from
+        coords[..., 0] = (np.arange(w, dtype=np.float32) + 0.5)[None, :] / w
+        coords[..., 1] = (np.arange(h, dtype=np.float32) + 0.5)[:, None] / h
+        shown = self._through_geometry(coords)
+        sh, sw = shown.shape[:2]
+        sx, sy, inside = (float(v) for v in shown[min(sh - 1, int(y * sh)), min(sw - 1, int(x * sw))])
+        if inside < 0.999:
+            raise ValueError("That is outside the photo")
+
+        op, spots = self._spots()
+        px, py = sx * w, sy * h
+        hit = next((i for i, s in enumerate(spots)
+                    if np.hypot(px - spot_pixels(s, src.shape)[0], py - spot_pixels(s, src.shape)[1])
+                    <= spot_pixels(s, src.shape)[2]), None)
+        if hit is not None:
+            del spots[hit]
+        else:
+            from_x, from_y = choose_source(spot_removal(src, spots), sx, sy, size, spots)
+            spots.append({"x": sx, "y": sy, "r": size, "sx": from_x, "sy": from_y})
+        return self._set_spots(spots)
+
+    def clear_spots(self) -> dict:
+        self._require_loaded()
+        return self._set_spots([])
+
+    def _set_spots(self, spots: list[dict]) -> dict:
+        op, _ = self._spots()
+        if op is None:
+            self.stack.add(EditOp.new("spot_removal", {"spots": spots}))
+        else:
+            op.params = {"spots": spots}
+        self._commit_history("Spot Removal")
+        self._persist_stack()
+        return self.state_response()
+
+    def get_spot_overlay_b64(self) -> str:
+        """Transparent PNG with a ring round each removed spot."""
+        from backend.engine.retouch import spot_pixels
+        self._require_loaded()
+        src = self._preview_source()
+        rings = np.zeros(src.shape[:2], np.float32)
+        for spot in self._spots()[1]:
+            cx, cy, radius = spot_pixels(spot, src.shape)
+            cv2.circle(rings, (cx, cy), int(round(radius * 1.3)), 1.0, 2, cv2.LINE_AA)
+        rings = self._through_geometry(np.dstack([rings] * 3))[..., 0]
+        rgba = np.zeros((*rings.shape, 4), np.uint8)
+        rgba[..., :3] = 255
+        rgba[..., 3] = np.clip(rings * 255.0, 0, 255).astype(np.uint8)
+        ok, buf = cv2.imencode(".png", rgba)
+        if not ok:
+            raise RuntimeError("Failed to encode spot overlay")
         return base64.b64encode(buf.tobytes()).decode("ascii")
 
     def render_preview_b64(self, ops_override: list[EditOp] | None = None) -> str:

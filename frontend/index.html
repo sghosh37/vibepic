@@ -111,6 +111,8 @@
         <img id="preview-img" draggable="false" style="display:none" />
         <canvas id="clip-overlay" style="display:none"></canvas>
         <img id="range-overlay" draggable="false" style="display:none" />
+        <img id="spot-overlay" draggable="false" style="display:none" />
+        <div id="spot-cursor" style="display:none"></div>
         <img id="before-img" draggable="false" style="display:none" />
         <div id="before-badge" style="display:none">BEFORE</div>
         <svg id="grid-overlay" style="display:none"></svg>
@@ -198,6 +200,11 @@
 
           <div class="section">
             <div class="section-label">Detail</div>
+            <div class="slider-row" data-op="dehaze" data-param="amount" title="Right clears haze and mist, left adds it">
+              <label>Dehaze</label>
+              <input type="range" min="-100" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled />
+            </div>
             <div class="slider-row" data-op="clarity" data-param="amount" title="Local contrast in the mid-tones: right gives texture more bite, left softens it">
               <label>Clarity</label>
               <input type="range" min="-100" max="100" step="1" value="0" disabled />
@@ -263,6 +270,44 @@
             </div>
             <div id="mask-hint" style="display:none"></div>
             <div id="masks-body"><div class="color-bands-empty">No masks yet</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="collapsible-group" data-group="retouch">
+        <button class="collapsible-header" type="button"><span>Retouch &amp; Lens</span><span class="chevron">▾</span></button>
+        <div class="collapsible-body">
+          <div class="section">
+            <div class="section-label">Spot Removal</div>
+            <div class="spot-tools">
+              <button id="spot-tool-btn" type="button" title="Click a blemish to heal it; click its ring to bring it back. Esc finishes" disabled>Remove Spots</button>
+              <button id="spot-clear-btn" type="button" disabled>Clear</button>
+              <span id="spot-count"></span>
+            </div>
+            <label class="spot-size">Size <input type="range" id="spot-size" min="2" max="50" step="1" value="10" /></label>
+          </div>
+          <div class="section">
+            <div class="section-label">Lens Correction</div>
+            <div class="slider-row" data-op="lens_correction" data-param="distortion" title="Right straightens bulging lines, left pinched ones">
+              <label>Distortion</label>
+              <input type="range" min="-100" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="lens_correction" data-param="vignetting" title="Right brightens the corners, left darkens them">
+              <label>Vignetting</label>
+              <input type="range" min="-100" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="lens_correction" data-param="red_cyan" title="Removes red or cyan fringes near the corners">
+              <label>Red fringe</label>
+              <input type="range" min="-100" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled />
+            </div>
+            <div class="slider-row" data-op="lens_correction" data-param="blue_yellow" title="Removes blue or yellow fringes near the corners">
+              <label>Blue fringe</label>
+              <input type="range" min="-100" max="100" step="1" value="0" disabled />
+              <input type="number" class="val-input" min="-100" max="100" step="1" value="0" disabled />
+            </div>
           </div>
         </div>
       </div>

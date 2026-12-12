@@ -45,6 +45,17 @@ class EditOp:
         )
 
 
+# These run first, in this order, whatever order they were added in. Everything
+# else keeps the order it was added. Noise is measured on the untouched frame,
+# spots are placed on it, then the lens is corrected and haze removed before
+# tone, crop or straighten.
+_RUNS_FIRST = {"denoise": 0, "spot_removal": 1, "lens_correction": 2, "dehaze": 3}
+
+
+def render_order(ops: list) -> list:
+    return sorted(ops, key=lambda o: _RUNS_FIRST.get(o.type, len(_RUNS_FIRST)))  # stable
+
+
 class EditStack:
     def __init__(self, source_path: str):
         self.source_path = source_path
@@ -108,10 +119,7 @@ class EditStack:
                 import cv2
                 img = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
 
-        # Noise reduction always runs first, whatever order the ops were added in:
-        # it must see the raw noise, before exposure/contrast amplify it and before
-        # crop/transform resample it. (sorted() is stable, so every other op keeps its order.)
-        for op in sorted(self.ops, key=lambda o: o.type != "denoise"):
+        for op in render_order(self.ops):
             if not op.enabled:
                 continue
             fn = OP_REGISTRY.get(op.type)

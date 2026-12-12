@@ -298,6 +298,15 @@ class Handler(BaseHTTPRequestHandler):
                 result = session.load(body["path"])
                 self._send_json(result)
 
+            elif self.path == "/api/spot/toggle":
+                self._send_json(session.toggle_spot(body["x"], body["y"], body["size"]))
+
+            elif self.path == "/api/spot/clear":
+                self._send_json(session.clear_spots())
+
+            elif self.path == "/api/spot/overlay":
+                self._send_json({"png_b64": session.get_spot_overlay_b64()})
+
             elif self.path == "/api/adjust":
                 result = session.upsert_singleton_op(body["type"], body["params"])
                 self._send_json(result)
