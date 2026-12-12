@@ -298,3 +298,8 @@
 #spot-tool-btn.active { border-color: var(--accent); color: var(--accent); }
 .spot-size { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
 .spot-size input { flex: 1; }
+
+/* ---- lower panel hidden ---- */
+#develop-view.bottom-hidden > #ai-bar-wrap,
+#develop-view.bottom-hidden > #ai-ops-log,
+#develop-view.bottom-hidden > footer { display: none; }

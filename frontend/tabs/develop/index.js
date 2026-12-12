@@ -89,6 +89,29 @@ function setZoom(newZoom, clientX, clientY) {
   applyZoomTransform();
 }
 
+// --- lower panel (AI bar, AI edits, Photo Info): hide it for a bigger photo ---
+const developView = document.getElementById("develop-view");
+const bottomBtn = document.getElementById("bottom-toggle-btn");
+const BOTTOM_KEY = "vibepic.hideBottomPanel";
+
+function setBottomHidden(hidden) {
+  developView.classList.toggle("bottom-hidden", hidden);
+  bottomBtn.textContent = hidden ? "Panel ▴" : "Panel ▾";
+  bottomBtn.title = `${hidden ? "Show" : "Hide"} the lower panel (H)`;
+  localStorage.setItem(BOTTOM_KEY, hidden ? "1" : "");
+  // The photo changes size: move everything drawn over it along with it.
+  requestAnimationFrame(() => { applyZoomTransform(); window.dispatchEvent(new Event("resize")); });
+}
+const toggleBottom = () => setBottomHidden(!developView.classList.contains("bottom-hidden"));
+bottomBtn.addEventListener("click", () => { bottomBtn.blur(); toggleBottom(); });
+window.addEventListener("keydown", e => {
+  if (e.key.toLowerCase() !== "h" || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = document.activeElement ? document.activeElement.tagName : "";
+  if (tag === "TEXTAREA" || (tag === "INPUT" && document.activeElement.type !== "range")) return;
+  if (state.loaded && developView.classList.contains("active")) toggleBottom();
+});
+if (localStorage.getItem(BOTTOM_KEY)) setBottomHidden(true);
+
 els.zoomInBtn.addEventListener("click", () => setZoom(zoomLevel + ZOOM_STEP));
 els.zoomOutBtn.addEventListener("click", () => setZoom(zoomLevel - ZOOM_STEP));
 els.zoomLevelLabel.addEventListener("click", resetZoom);
