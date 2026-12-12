@@ -132,7 +132,7 @@
 <tr><td><code>backend/engine/ai_command.py</code></td><td>Turns a sentence into edits via a local Ollama model.</td></tr>
 <tr><td><code>backend/engine/tether.py</code></td><td>Client for digiCamControl's web API.</td></tr>
 <tr><td><code>frontend/</code></td><td><code>index.html</code>, <code>main.js</code>, <code>bootstrap.js</code>, <code>styles/*.css</code>, <code>core/*.js</code>, <code>tabs/*.js</code>, <code>tabs/develop/*.js</code>. No bundler, no npm.</td></tr>
-<tr><td><code>tests/</code></td><td>15 plain Python scripts. No test framework.</td></tr>
+<tr><td><code>tests/</code></td><td>16 plain Python scripts. No test framework.</td></tr>
 </table></div>
 <p>Dependencies (<code>requirements.txt</code>): <code>numpy</code>, <code>opencv-python-headless</code>, <code>rawpy</code>, <code>exifread</code>, <code>Pillow</code>. Native file dialogs use <code>osascript</code> on macOS and <code>tkinter</code> on Windows and Linux.</p>
 </section>
@@ -146,7 +146,7 @@
 <tr><td>Reading state</td><td><code>GET /api/ops</code>, <code>/api/app_state</code>, <code>/api/settings</code>, <code>/api/metadata</code>, <code>/api/color_bands</code>, <code>/api/skin_regions</code>, <code>/api/export/dimensions</code></td></tr>
 <tr><td>Slider edits</td><td><code>POST /api/adjust</code> (set or update the one slider-owned op of a type)</td></tr>
 <tr><td>Layered edits</td><td><code>POST /api/op/add</code>, <code>/api/op/update</code>, <code>/api/op/remove</code>, <code>/api/op/toggle</code></td></tr>
-<tr><td>Colour &amp; skin</td><td><code>POST /api/color_bands/adjust</code>, <code>/api/mask/color_bands</code>, <code>/api/skin_regions/adjust</code></td></tr>
+<tr><td>Colour &amp; skin</td><td><code>POST /api/color_bands/adjust</code>, <code>/api/mask/color_bands</code>, <code>/api/mask/overlay</code>, <code>/api/skin_regions/adjust</code></td></tr>
 <tr><td>History</td><td><code>POST /api/undo</code>, <code>/api/redo</code>, <code>/api/history/jump</code>, <code>/api/history/remove</code></td></tr>
 <tr><td>Compare</td><td><code>GET /api/preview/original</code> (the photo with every edit off)</td></tr>
 <tr><td>Copy / presets</td><td><code>POST /api/settings/copy</code>, <code>/api/settings/paste</code>; <code>GET /api/presets</code>; <code>POST /api/presets/save</code>, <code>/apply</code>, <code>/delete</code></td></tr>
@@ -217,7 +217,7 @@
 <tr><td><code>skin_tone_adjust</code></td><td>warmth, tint, brightness, saturation, strength (default 70)</td><td>Applies the changes, then blends through a soft skin or lip mask scaled by strength.</td></tr>
 <tr><td><code>transform</code></td><td>vertical, horizontal (keystone) −100…100; rotate −45…45°; aspect −90…90; scale; X/Y offset −100…100</td><td>One combined warp (perspective, rotation, stretch, zoom, pan) so the picture is resampled once. The canvas keeps its size; uncovered corners are black.</td></tr>
 <tr><td><code>crop</code></td><td>left, right, top, bottom 0…45 %</td><td>Cuts margins as a percentage of width and height.</td></tr>
-<tr><td><code>local_adjust</code>, <code>linear_gradient_adjust</code>, <code>radial_adjust</code></td><td>shape + tone controls</td><td>The three mask shapes. Section 07.</td></tr>
+<tr><td><code>local_adjust</code>, <code>linear_gradient_adjust</code>, <code>radial_adjust</code>, <code>range_adjust</code></td><td>selection + tone controls</td><td>Three drawn shapes and the Range mask. Section 07.</td></tr>
 <tr><td><code>recolor_masked</code></td><td>mask, target hue, strength</td><td><span class="tag bad">NOT REACHABLE</span> Exists in code but nothing can produce the segmentation mask it needs. The AI bar excludes it.</td></tr>
 </table></div>
 
@@ -233,13 +233,23 @@
 
 <section id="masks">
 <h2><span class="n">07</span>Masks</h2>
-<p>A mask limits a set of tone and colour changes to part of the photo. All three shapes share one routine (<code>_apply_masked_adjustments</code>): crop to the mask's bounding box, run the <em>same</em> exposure, contrast, shadows, highlights, white balance, saturation, sharpen, "recover shadows" and Color Mixer functions used by the main panel, and blend the result back using the mask as per-pixel opacity. Because they reuse the main functions, a mask slider always behaves like its main-panel twin.</p>
+<p>A mask limits a set of tone and colour changes to part of the photo. All mask types share one routine (<code>_apply_masked_adjustments</code>): crop to the mask's bounding box, run the <em>same</em> exposure, contrast, shadows, highlights, white balance, saturation, sharpen, "recover shadows" and Color Mixer functions used by the main panel, and blend the result back using the mask as per-pixel opacity. Because they reuse the main functions, a mask slider always behaves like its main-panel twin.</p>
 <div class="tbl"><table>
 <tr><th>Shape</th><th>How you draw it</th><th>Soft edge</th></tr>
 <tr><td>Lasso (<code>local_adjust</code>)</td><td>Click to start, move the mouse to trace, click again to finish. Shapes under a small size are rejected with a hint.</td><td>Gaussian feather (default 15), scaled to the shape's own bounding box so small selections on big photos are not blurred away.</td></tr>
 <tr><td>Linear gradient</td><td>Drag a line from where the effect should be weakest to where it should be strongest.</td><td>The ramp itself.</td></tr>
 <tr><td>Radial (<code>radial_adjust</code>)</td><td>Drag a box; an oval is fitted inside it. Optional <b>Invert</b> adjusts everything outside (a vignette).</td><td>Same bounding-box feather. A near-zero radius is rejected <em>before</em> inversion so a mis-click cannot become "adjust the whole photo".</td></tr>
 </table></div>
+<h3>Range mask (<code>range_adjust</code>)</h3>
+<p>Selects by the pixels themselves instead of a drawn shape.</p>
+<ul>
+<li><b>Brightness:</b> fully selected between <i>From</i> and <i>To</i> (0–100, Rec. 709 weighting of the display values), fading out over <i>Softness</i> points beyond each limit.</li>
+<li><b>Colour</b> (optional): hues within half of <i>Hue Width</i> of the picked hue are fully selected, fading to none at the full width. Pixels with low saturation, or little actual difference between channels, are left out so greys and dark noise are not selected.</li>
+<li>A slight blur, scaled to the image size, stops noise speckling the selection. <b>Invert</b> flips it.</li>
+<li>The selection is made from the image <em>as it reaches this op</em>: earlier edits can change what is selected, the mask's own sliders cannot.</li>
+<li><b>Show selection</b> asks the server for a tinted coverage image (<code>/api/mask/overlay</code>), with any later straighten or crop applied to it too.</li>
+</ul>
+<div class="why warn">A Range mask has no idea of objects: the same brightness or colour anywhere in the frame is selected. It cannot yet be combined with a drawn shape.</div>
 <p>Each mask has nine tone sliders (Exposure ±3, Contrast, Shadows, Highlights, Temp, Tint, Saturation, Sharpen 0–100, Recover Shadows) and its own Color Mixer. Shape points are stored as percentages of width and height, so a mask lines up at any resolution. The feather amount is stored with the mask (default 15) but has no slider in the panel today.</p>
 </section>
 
@@ -385,7 +395,7 @@
 
 <section id="tests">
 <h2><span class="n">18</span>Tests</h2>
-<p>The 15 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, and focus stacking.</p>
+<p>The 16 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, and focus stacking.</p>
 <div class="why warn"><b>What is not tested.</b> There are no automated tests for the frontend (histogram, overlays, panels were checked by hand in a browser), no end-to-end tests, and no tests against a real camera or a real Ollama model. The suite, when run, also resets the app's remembered "last opened photo" in your real data root. This is a known flaw in the tests.</div>
 </section>
 
@@ -400,7 +410,7 @@
 <tr><td>Culling (rate, flag, reject, compare)</td><td><span class="tag bad">NOT BUILT</span></td><td>On the roadmap as high value.</td></tr>
 <tr><td>Focus stacking quality</td><td><span class="tag warn">NEW</span></td><td>Not yet validated on a real focus series; see the Focus stacking section for halos, ghosting and noise.</td></tr>
 <tr><td>Panorama, HDR merge</td><td><span class="tag bad">NOT BUILT</span></td><td>Ideas only.</td></tr>
-<tr><td>Tone curve, spot removal, lens correction, dehaze, clarity, range masks</td><td><span class="tag bad">NOT BUILT</span></td><td>Common in other editors; absent here.</td></tr>
+<tr><td>Tone curve, spot removal, lens correction, dehaze, clarity</td><td><span class="tag bad">NOT BUILT</span></td><td>Common in other editors; absent here.</td></tr>
 <tr><td>Library lists RAW only</td><td><span class="tag warn">BY DESIGN</span></td><td>JPEG/PNG/TIFF files are opened with Browse Photo, which uses a separate sidecar recipe.</td></tr>
 <tr><td>Colour maths is display-referred</td><td><span class="tag warn">LIMIT</span></td><td>See the note in section 06a. Results are repeatable but not Adobe-compatible.</td></tr>
 <tr><td>Preview ≠ export at fine detail</td><td><span class="tag warn">LIMIT</span></td><td>Half-size RAW decode and fixed-pixel sharpening (section 09).</td></tr>
@@ -417,7 +427,7 @@
 </section>
 
 <footer>
-vibepic · <code>run.py</code>, <code>backend/</code>, <code>frontend/</code>, <code>tests/</code>, <code>docs/</code> · This page: <code>docs/design.html</code> · Licensed under the GNU GPL v3 · Written from the code on <code>main</code> as of 12 Dec 2026 (histogram, before/after, copy/paste and presets, noise reduction, focus stacking).
+vibepic · <code>run.py</code>, <code>backend/</code>, <code>frontend/</code>, <code>tests/</code>, <code>docs/</code> · This page: <code>docs/design.html</code> · Licensed under the GNU GPL v3 · Written from the code on <code>main</code> as of 12 Dec 2026 (histogram, before/after, copy/paste and presets, noise reduction, focus stacking, range masks).
 </footer>
 </main>
 </div>

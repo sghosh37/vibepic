@@ -583,6 +583,50 @@ def _radial_mask_builder(params: dict, h: int, w: int) -> np.ndarray:
     )
 
 
+def range_mask(img: np.ndarray, lum_min: float = 0.0, lum_max: float = 100.0,
+               softness: float = 10.0, hue_deg: float | None = None,
+               hue_width: float = 40.0, invert: bool = False) -> np.ndarray:
+    """Mask chosen by the pixels themselves instead of by a drawn shape.
+
+    Brightness: fully selected between lum_min and lum_max (0-100), fading out
+    over `softness` points beyond each limit. A limit sitting at 0 or 100 has
+    nothing beyond it. Colour (hue_deg not None): additionally limited to hues
+    within hue_width/2 of hue_deg, fading to nothing at hue_width; greys have no
+    meaningful hue and are left out. A slight blur, scaled to the image size so
+    preview and export agree, stops noise from speckling the selection."""
+    lum = (img[..., 0] * 0.2126 + img[..., 1] * 0.7152 + img[..., 2] * 0.0722) * 100.0
+    soft = max(float(softness), 0.01)
+    mask = np.clip((lum - (lum_min - soft)) / soft, 0.0, 1.0) * np.clip(((lum_max + soft) - lum) / soft, 0.0, 1.0)
+
+    if hue_deg is not None:
+        hsv = cv2.cvtColor(img.astype(np.float32), cv2.COLOR_RGB2HSV)
+        distance = np.abs((hsv[..., 0] - hue_deg + 180.0) % 360.0 - 180.0)
+        half = max(float(hue_width), 1.0) / 2.0
+        mask *= np.clip((2.0 * half - distance) / half, 0.0, 1.0)
+        mask *= np.clip((hsv[..., 1] - 0.08) / 0.12, 0.0, 1.0)
+        # Saturation alone is meaningless near black (a faint tint in noise reads
+        # as fully saturated), so also require a real channel difference.
+        chroma = img.max(axis=-1) - img.min(axis=-1)
+        mask *= np.clip((chroma - 0.03) / 0.05, 0.0, 1.0)
+
+    mask = cv2.GaussianBlur(mask.astype(np.float32), (0, 0), sigmaX=max(0.5, max(img.shape[:2]) * 0.0008))
+    mask = np.clip(mask, 0.0, 1.0)
+    return 1.0 - mask if invert else mask
+
+
+RANGE_MASK_KEYS = ("lum_min", "lum_max", "softness", "hue_deg", "hue_width", "invert")
+
+
+def range_adjust(img: np.ndarray, lum_min: float = 0.0, lum_max: float = 100.0,
+                 softness: float = 10.0, hue_deg: float | None = None,
+                 hue_width: float = 40.0, invert: bool = False, **tone_kwargs) -> np.ndarray:
+    """The Range mask: tone changes limited to a brightness and/or colour range.
+    The selection is made from the image as it reaches this op, so it is not
+    changed by this mask's own sliders."""
+    mask = range_mask(img, lum_min, lum_max, softness, hue_deg, hue_width, invert)
+    return _apply_masked_adjustments(img, mask, **tone_kwargs)
+
+
 # Maps mask op type -> (params, h, w) -> mask, for callers that need JUST the
 # mask, not a full render (e.g. state.py's per-mask Color Mixer color-band
 # detection, which needs to know a mask's footprint without re-deriving the
@@ -614,4 +658,5 @@ OP_REGISTRY = {
     "local_adjust": local_adjust,
     "linear_gradient_adjust": linear_gradient_adjust,
     "radial_adjust": radial_adjust,
+    "range_adjust": range_adjust,
 }

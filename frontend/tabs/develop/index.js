@@ -31,9 +31,11 @@ import "./metadata-modal.js";
 import "./presets.js";
 import { syncClipOverlay } from "./histogram.js";
 import { syncBeforeOverlay } from "./compare.js";
+import { syncRangeOverlay } from "./masks/range-overlay.js";
 
 export function enableDevelopControls() {
-  [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn, els.lassoToolBtn, els.gradientToolBtn, els.radialToolBtn].forEach(el => el.disabled = false);
+  [els.aiInput, els.aiBtn, els.exportBtn, els.metadataBtn, els.lassoToolBtn, els.gradientToolBtn, els.radialToolBtn,
+    document.getElementById("range-lum-tool-btn"), document.getElementById("range-color-tool-btn")].forEach(el => el.disabled = false);
   els.aiProposalModal.classList.remove("open");
   els.aiStatus.textContent = "";
   els.sliders.forEach(row => {
@@ -60,6 +62,7 @@ function applyZoomTransform() {
   reprojectAllGrids(); // keep the composition-guide grid glued to the image through zoom/pan
   syncClipOverlay(); // ...and the clipping-warning overlay
   syncBeforeOverlay(); // ...and the hold-to-compare Before overlay
+  syncRangeOverlay(); // ...and the range-mask selection tint
 }
 
 function resetZoom() {

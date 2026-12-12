@@ -242,6 +242,14 @@ python -m pip install -r requirements.txt</code></pre></div></li>
 <li><div>Hover the mask to see its edge. If it spills onto things you want to keep, redraw it smaller. Repeat for other spots.</div></li>
 </ol></div>
 <div class="why warn">If a spot is <em>completely</em> white in the original file, lowering it turns it flat grey; there is nothing to recover. The mask's edge softness is fixed (not adjustable in the panel). Shapes that are too small are rejected with a hint, so draw larger.</div>
+<h3>Select by brightness or colour (Range mask)</h3>
+<p>No drawing: under <b>Or Select By</b> in the Masks group.</p>
+<ol class="steps">
+<li><div><b>Brightness</b> immediately selects the bright end (70 to 100). Or click <b>Colour</b>, then click the colour you want on the photo.</div></li>
+<li><div>The selection is tinted. Adjust <b>From</b>, <b>To</b> and <b>Softness</b>, and for colour masks <b>Hue</b> and <b>Hue Width</b>. <b>Invert</b> flips it.</div></li>
+<li><div>Untick <b>Show selection</b>, then use the mask's sliders, for example Highlights or Exposure to tame a rim light.</div></li>
+</ol>
+<div class="why warn">It selects that brightness or colour <em>everywhere</em> in the frame. To limit a change to one area, use a Lasso or Radial mask instead; the two cannot be combined yet. Grey and near-black areas cannot be picked by colour, so use Brightness for them.</div>
 </section>
 
 <section id="skin">

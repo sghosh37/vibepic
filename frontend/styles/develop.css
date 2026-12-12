@@ -254,6 +254,13 @@
   transform-origin: center center; image-rendering: pixelated;
 }
 
+/* ---- range mask selection tint ---- */
+#range-overlay {
+  position: absolute; pointer-events: none; z-index: 3; max-width: none; max-height: none;
+  transform-origin: center center;
+}
+#range-tool-row { display: flex; gap: 6px; margin-bottom: 8px; }
+
 /* ---- hold-to-compare "Before" ---- */
 #before-img {
   position: absolute; pointer-events: none; z-index: 4; max-width: none; max-height: none;

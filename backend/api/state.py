@@ -76,6 +76,7 @@ OP_DISPLAY_NAMES = {
     "local_adjust": "Mask: Lasso",
     "linear_gradient_adjust": "Mask: Gradient",
     "radial_adjust": "Mask: Radial",
+    "range_adjust": "Mask: Range",
     "skin_tone_adjust": "Skin & Lips",
     "hue_target_adjust": "Color Mixer",
     "recolor_masked": "Recolor",
@@ -104,6 +105,10 @@ FIELD_LABELS["linear_gradient_adjust"] = _MASK_TONE_FIELD_LABELS
 # Radial's Invert toggle isn't a tone field, so it's merged in separately
 # rather than added to the shared dict every other shape also uses.
 FIELD_LABELS["radial_adjust"] = {**_MASK_TONE_FIELD_LABELS, "invert": "Invert"}
+FIELD_LABELS["range_adjust"] = {
+    **_MASK_TONE_FIELD_LABELS, "invert": "Invert", "lum_min": "From", "lum_max": "To",
+    "softness": "Softness", "hue_deg": "Hue", "hue_width": "Hue Width",
+}
 MAX_HISTORY_ENTRIES = 200
 
 
@@ -786,18 +791,23 @@ class Session:
         self._require_loaded()
         from backend.engine import color_analysis
         from backend.engine.ops import MASK_BUILDERS, _mask_bbox_px
-        op = next((o for o in self.stack.ops if o.id == op_id and o.type in MASK_BUILDERS), None)
+        op = next((o for o in self.stack.ops
+                   if o.id == op_id and (o.type in MASK_BUILDERS or o.type == "range_adjust")), None)
         if op is None:
             raise ValueError(f"No mask op with id {op_id}")
 
-        h, w = self._decoded_full.shape[:2]
-        mask = MASK_BUILDERS[op.type](op.params, h, w)
+        if op.type == "range_adjust":
+            source, mask, _ = self._range_selection(op, self._preview_source())
+        else:
+            source = self._decoded_full
+            h, w = source.shape[:2]
+            mask = MASK_BUILDERS[op.type](op.params, h, w)
         empty = {"bands": [], "band_width_deg": color_analysis.BAND_WIDTH_DEG}
         if float(mask.max(initial=0.0)) <= 0.0:
             return empty
 
         x0, y0, x1, y1 = _mask_bbox_px(mask)
-        crop_img = self._decoded_full[y0:y1, x0:x1]
+        crop_img = source[y0:y1, x0:x1]
         crop_mask = mask[y0:y1, x0:x1]
         masked_crop = crop_img * crop_mask[..., None]
 
@@ -818,6 +828,47 @@ class Session:
         self._commit_history(label)
         self._persist_stack()
         return self.state_response()
+
+    def _preview_source(self) -> np.ndarray:
+        h, w = self._decoded_full.shape[:2]
+        scale = min(1.0, PREVIEW_MAX_DIM / max(h, w))
+        if scale >= 1.0:
+            return self._decoded_full
+        return cv2.resize(self._decoded_full, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+
+    def _range_selection(self, op: EditOp, src: np.ndarray) -> tuple[np.ndarray, np.ndarray, list[EditOp]]:
+        """(image as it reaches this range mask, its selection, the ops after it)."""
+        from backend.engine.ops import RANGE_MASK_KEYS, range_mask
+        ordered = sorted(self.stack.ops, key=lambda o: o.type != "denoise")  # same order as render
+        index = next(i for i, o in enumerate(ordered) if o.id == op.id)
+        if self._has_skin_tone_ops():
+            self._ensure_skin_regions()
+        before = EditStack(self.stack.source_path)
+        before.ops = ordered[:index]
+        before._masks = self.stack._masks
+        stage = before.render(source_img=src)
+        mask = range_mask(stage, **{k: op.params[k] for k in RANGE_MASK_KEYS if k in op.params})
+        return stage, mask, ordered[index + 1:]
+
+    def get_mask_overlay_b64(self, op_id: str) -> str:
+        """Transparent PNG tinting what a range mask selects, lined up with the
+        preview (so any later straighten or crop is applied to the tint too)."""
+        self._require_loaded()
+        op = next((o for o in self.stack.ops if o.id == op_id and o.type == "range_adjust"), None)
+        if op is None:
+            raise ValueError(f"No range mask with id {op_id}")
+        _, mask, later = self._range_selection(op, self._preview_source())
+        geometry = EditStack(self.stack.source_path)
+        geometry.ops = [o for o in later if o.type in ("transform", "crop")]
+        mask = geometry.render(source_img=np.dstack([mask] * 3))[..., 0]
+        rgba = np.zeros((*mask.shape, 4), np.uint8)
+        rgba[..., 1] = 230  # BGRA: a green-cyan tint, distinct from the red/blue clipping colours
+        rgba[..., 0] = 120
+        rgba[..., 3] = np.clip(mask * 170.0, 0, 255).astype(np.uint8)
+        ok, buf = cv2.imencode(".png", rgba)
+        if not ok:
+            raise RuntimeError("Failed to encode mask overlay")
+        return base64.b64encode(buf.tobytes()).decode("ascii")
 
     def render_preview_b64(self, ops_override: list[EditOp] | None = None) -> str:
         """ops_override: render this ops list instead of self.stack.ops, without ever

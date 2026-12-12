@@ -307,6 +307,9 @@ class Handler(BaseHTTPRequestHandler):
                 result = session.get_mask_color_bands(body["id"])
                 self._send_json(result)
 
+            elif self.path == "/api/mask/overlay":
+                self._send_json({"png_b64": session.get_mask_overlay_b64(body["id"])})
+
             elif self.path == "/api/op/toggle":
                 result = session.toggle_op(body["id"], body["enabled"])
                 self._send_json(result)

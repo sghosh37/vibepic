@@ -14,6 +14,7 @@ import { state, els, applyState, applyLightweightUpdate, registerPanelRefresh } 
 import { post } from "../../../core/api.js";
 import { escapeHtml, updateTrackFill } from "../../../core/utils.js";
 import { setActiveMask, reprojectActiveMaskBorder } from "./overlay.js";
+import { shownRangeOpId, showRangeOverlay, refreshRangeOverlay } from "./range-overlay.js";
 
 // Per-shape display config - a new shape needs an entry here, not new
 // render code in this file. hasInvert (Radial) adds an "adjust outside
@@ -22,7 +23,19 @@ export const SHAPE_CONFIG = {
   local_adjust: { itemLabel: "Selection" },
   linear_gradient_adjust: { itemLabel: "Gradient" },
   radial_adjust: { itemLabel: "Radial", hasInvert: true },
+  range_adjust: { itemLabel: "Range", hasInvert: true, hasRange: true },
 };
+
+// The selection controls of a Range mask. `reset` is what clicking the label restores.
+const RANGE_PARAM_DEFS = [
+  { key: "lum_min", label: "From", min: 0, max: 100, step: 1, decimals: 0, reset: 0 },
+  { key: "lum_max", label: "To", min: 0, max: 100, step: 1, decimals: 0, reset: 100 },
+  { key: "softness", label: "Softness", min: 0, max: 50, step: 1, decimals: 0, reset: 10 },
+];
+const RANGE_COLOR_DEFS = [
+  { key: "hue_deg", label: "Hue", min: 0, max: 359, step: 1, decimals: 0, reset: null },
+  { key: "hue_width", label: "Hue Width", min: 5, max: 120, step: 1, decimals: 0, reset: 40 },
+];
 
 const MASK_PARAM_DEFS = [
   { key: "exposure_stops", label: "Exposure", min: -3, max: 3, step: 0.05, decimals: 2 },
@@ -58,6 +71,7 @@ let knownMaskOpIds = new Set();
 
 function renderMaskItems() {
   const ops = state.ops.filter(o => o.type in SHAPE_CONFIG);
+  refreshRangeOverlay(); // the selection tint follows undo, removal and photo changes
   els.masksBody.innerHTML = "";
   if (ops.length === 0) {
     els.masksBody.innerHTML = '<div class="color-bands-empty">No masks yet</div>';
@@ -96,6 +110,7 @@ function renderMaskItems() {
       </div>
       <div class="mask-item-body">
         ${cfg.hasInvert ? '<label class="mask-invert-toggle"><input type="checkbox" class="invert-checkbox" /> Invert (adjust outside instead)</label>' : ""}
+        ${cfg.hasRange ? '<label class="mask-invert-toggle"><input type="checkbox" class="show-selection-checkbox" /> Show selection</label>' : ""}
         <div class="mask-item-sliders"></div>
         <div class="section-label" style="margin-top:8px">Color Mixer</div>
         <div class="mask-color-mixer-body"></div>
@@ -135,12 +150,16 @@ function renderMaskItems() {
     // `[]`) is what stops an early edit to e.g. Exposure from wiping out a
     // previously-saved color_bands value before this item's own fetch has
     // had a chance to complete.
+    const rangeDefs = !cfg.hasRange ? []
+      : [...RANGE_PARAM_DEFS, ...(op.params.hue_deg === null || op.params.hue_deg === undefined ? [] : RANGE_COLOR_DEFS)];
+    const paramDefs = [...rangeDefs, ...MASK_PARAM_DEFS];
+
     let itemDebounceTimer = null;
     let bandsLoaded = false;
     function gatherParams() {
       const params = {};
       if (invertCheckbox) params.invert = invertCheckbox.checked;
-      MASK_PARAM_DEFS.forEach(def => {
+      paramDefs.forEach(def => {
         const row = slidersBody.querySelector(`[data-field="${def.key}"]`);
         params[def.key] = parseFloat(row.querySelector('input[type=range]').value);
       });
@@ -166,6 +185,7 @@ function renderMaskItems() {
       itemDebounceTimer = setTimeout(async () => {
         const data = await post("/api/op/update", { id: op.id, params: gatherParams() });
         applyLightweightUpdate(data);
+        refreshRangeOverlay();
       }, 120);
     }
 
@@ -174,7 +194,7 @@ function renderMaskItems() {
       invertCheckbox.addEventListener("change", commit);
     }
 
-    MASK_PARAM_DEFS.forEach(def => {
+    paramDefs.forEach(def => {
       const row = document.createElement("div");
       row.className = "slider-row";
       row.dataset.field = def.key;
@@ -205,8 +225,19 @@ function renderMaskItems() {
       });
       valInput.addEventListener("keydown", e => { if (e.key === "Enter") valInput.blur(); });
       label.title = "Click to reset";
-      label.addEventListener("click", () => { updateRowDisplay(0); commit(); });
+      label.addEventListener("click", () => {
+        const reset = def.reset === undefined ? 0 : def.reset;
+        if (reset === null) return; // a picked hue has no default to go back to
+        updateRowDisplay(reset);
+        commit();
+      });
     });
+
+    const showSelection = item.querySelector(".show-selection-checkbox");
+    if (showSelection) {
+      showSelection.checked = shownRangeOpId() === op.id;
+      showSelection.addEventListener("change", () => showRangeOverlay(showSelection.checked ? op.id : null));
+    }
 
     function renderMaskColorBandRows(bandsData) {
       bandsLoaded = true;

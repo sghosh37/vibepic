@@ -14,6 +14,7 @@ import "./panel.js";
 import "./lasso.js";
 import "./gradient.js";
 import "./radial.js";
+import "./range.js";
 
 export { reprojectActiveMaskBorder, setActiveMask } from "./overlay.js";
 export { isDraggingSelection, trackLassoMouseMove } from "./lasso.js";
