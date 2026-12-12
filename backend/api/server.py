@@ -478,6 +478,23 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json({"error": str(e)}, 500)
 
 
+def _exit_now() -> None:
+    """End the process once the server has stopped.
+
+    A normal exit on Windows can hang while unloading the native libraries used
+    for RAW decoding and file dialogs, so Ctrl+C never returns the prompt. All
+    saves happen inside requests, so there is nothing left to flush but output.
+    """
+    sys.stdout.flush()
+    sys.stderr.flush()
+    if os.name == "nt":
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+        kernel32.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+        kernel32.TerminateProcess(kernel32.GetCurrentProcess(), 0)
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = f"http://127.0.0.1:{PORT}"
@@ -491,7 +508,8 @@ def main():
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nShutting down.")
-        server.shutdown()
+        server.server_close()
+        _exit_now()
 
 
 if __name__ == "__main__":
