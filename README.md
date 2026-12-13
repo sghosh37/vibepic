@@ -1,4 +1,4 @@
-# vibepic — RAW/photo editor
+# vibePic — RAW/photo editor
 
 **Documentation:** [About](https://sghosh37.github.io/vibepic/) · [Tutorials](https://sghosh37.github.io/vibepic/tutorials.html) · [Software design](https://sghosh37.github.io/vibepic/design.html)
 
@@ -37,7 +37,18 @@ JS/CSS, no npm/webpack/bundler). You only need Python and the packages in
    `osascript`; Windows uses the `tkinter` that ships with standard Python
    installers; Linux may need the OS package first, for example
    `sudo apt install python3-tk`.
-2. **(Optional) Enable the AI command bar** — install [Ollama](https://ollama.com)
+2. **(Optional) Enable the AI fill in Remove Object** — install ONNX Runtime:
+   ```
+   python -m pip install -r requirements-ai.txt
+   ```
+   Then, in Develop, choose **Fill with: AI fill** and press **Download AI
+   Model**. It fetches the 93 MB [LaMa model from OpenCV Zoo](https://huggingface.co/opencv/inpainting_lama)
+   (Apache-2.0) into `~/.vibepic/models`; after that it runs offline and no
+   photo leaves your computer. The model is not part of vibePic, which stays
+   GPLv3 with or without it. It was trained on the Places dataset, offered for
+   research and education only; whether that limits paid work is legally
+   unsettled, so check that it suits your use. The other fills don't use it.
+3. **(Optional) Enable the AI command bar** — install [Ollama](https://ollama.com)
    and pull a tool-calling-capable model:
    ```powershell
    ollama pull qwen2.5:7b
@@ -48,7 +59,7 @@ JS/CSS, no npm/webpack/bundler). You only need Python and the packages in
    command bar tells you it's not connected and everything else works as
    normal. Want a different model? Set `VIBEPIC_OLLAMA_MODEL` before starting
    the app.
-3. **Start the app** from the activated virtual environment:
+4. **Start the app** from the activated virtual environment:
 
    macOS / Linux:
    ```bash
@@ -59,17 +70,17 @@ JS/CSS, no npm/webpack/bundler). You only need Python and the packages in
    ```powershell
    python run.py
    ```
-4. It opens automatically at **http://127.0.0.1:8756** in your browser. Leave
+5. It opens automatically at **http://127.0.0.1:8756** in your browser. Leave
    the terminal window running — closing it stops the server.
 
-5. **Shut down gracefully** when you're done:
+6. **Shut down gracefully** when you're done:
 
    macOS / Linux / Windows:
    ```text
    Press Ctrl+C in the terminal running the app.
    ```
 
-6. **Deactivate the virtual environment**:
+7. **Deactivate the virtual environment**:
 
    macOS / Linux:
    ```bash
@@ -136,10 +147,10 @@ Metadata Location…** in the Develop toolbar.
 
 ## Tethered Shooting (Canon, via digiCamControl)
 
-vibepic doesn't talk to camera hardware/SDKs directly — Canon tethering has
+vibePic doesn't talk to camera hardware/SDKs directly — Canon tethering has
 no clean pip-installable path on Windows (gphoto2 needs a driver swap that
 fights Canon's own driver; Canon's official EDSDK requires registering for
-Canon's Developer Program yourself). Instead, vibepic drives
+Canon's Developer Program yourself). Instead, vibePic drives
 [digiCamControl](https://digicamcontrol.com/) (free, open source, uses
 Canon's EDSDK internally) over its built-in remote-control web API:
 
@@ -149,11 +160,11 @@ Canon's EDSDK internally) over its built-in remote-control web API:
    requires exclusive access to the camera), so the GUI has to be the one
    holding the connection.
 2. In digiCamControl, go to **Settings → Webserver** and enable it (default
-   port `5513`). This is what lets vibepic talk to it.
-3. In vibepic's **Tether** tab, the connection banner should show
+   port `5513`). This is what lets vibePic talk to it.
+3. In vibePic's **Tether** tab, the connection banner should show
    "Connected: `<camera serial>`" within a couple of seconds. If it doesn't,
    double check step 2, or that nothing else is running on port 5513
-   (`VIBEPIC_TETHER_HOST` overrides the URL vibepic looks for it at).
+   (`VIBEPIC_TETHER_HOST` overrides the URL vibePic looks for it at).
 4. **Choose Destination Folder** — where captures get saved. This works
    even before a camera is connected.
 5. Adjust ISO/Aperture/Shutter Speed/White Balance/Exposure Comp/Image
@@ -162,7 +173,7 @@ Canon's EDSDK internally) over its built-in remote-control web API:
    hit the round **Capture** button — or the camera's own shutter button,
    either works. The shot downloads straight to the destination folder and
    shows up large in the preview. If your camera is set to shoot RAW+JPEG
-   together, vibepic automatically tracks the RAW (`.cr2`, etc.) file, not
+   together, vibePic automatically tracks the RAW (`.cr2`, etc.) file, not
    the JPEG side-file — click **Edit in Develop** above the preview to open
    it. Older shots stay in the captures strip below; clicking one just
    brings it back into the big preview (never navigates away on its own).
@@ -190,7 +201,7 @@ segmentation step this app doesn't have yet, to produce the mask
 
 ## License
 
-vibepic is licensed under the GNU General Public License v3.0 — see
+vibePic is licensed under the GNU General Public License v3.0 — see
 [LICENSE](LICENSE) for the full text.
 
 Copyright (C) 2026 Suman Ghosh

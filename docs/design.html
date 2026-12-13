@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>vibepic Design</title>
+<title>vibePic Design</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -11,7 +11,7 @@
 </head>
 <body>
 <div class="topbar"><div class="in">
-  <a class="brand" href="index.html">vibe<span>pic</span></a>
+  <a class="brand" href="index.html">vibe<span>Pic</span></a>
   <a class="nav" href="index.html">About</a>
   <a class="nav" href="tutorials.html">Tutorials</a>
   <a class="nav" href="design.html" aria-current="page">Software design</a>
@@ -50,7 +50,7 @@
 <main>
 <header class="top">
   <div class="eyebrow">Design overview · sghosh37/vibepic</div>
-  <h1>vibepic</h1>
+  <h1>vibePic</h1>
   <p class="lede">A non-destructive RAW and photo editor that runs on your own computer. A small Python server decodes and edits the photo; the interface is a plain web page in your browser. Every edit is a recipe step replayed on the untouched original, so your files are never changed.</p>
   <div class="facts">
     <span><b>Python</b> standard-library server</span>
@@ -67,7 +67,7 @@
 
 <section id="overview">
 <h2><span class="n">01</span>Overview</h2>
-<p>vibepic has five tabs. Four do real work (Library, Develop, Edit, Tether), although Edit so far has only one tool. Release exports the finished photo; its print side is not built. The heart of the program is the <b>Develop</b> tab and the <b>edit stack</b> behind it.</p>
+<p>vibePic has five tabs. Four do real work (Library, Develop, Edit, Tether), although Edit so far has only one tool. Release exports the finished photo; its print side is not built. The heart of the program is the <b>Develop</b> tab and the <b>edit stack</b> behind it.</p>
 <div class="tbl"><table>
 <tr><th>Tab</th><th>What it does</th><th>Status</th></tr>
 <tr><td>Library</td><td>Pick a folder of RAW photos, browse thumbnails and a folder tree, open a photo, export the whole folder.</td><td><span class="tag ok">WORKING</span></td></tr>
@@ -111,7 +111,7 @@
     <path class="ar" d="M480 342 L480 354" style="display:none"/>
   </svg>
 </div>
-<p>Two optional programs run beside vibepic and are never required: <b>Ollama</b> (a local language model, for the AI command bar) and <b>digiCamControl</b> (for tethering). Both are reached over plain local HTTP using Python's <code>urllib</code>. Nothing is sent to any outside service by vibepic itself.</p>
+<p>Two optional programs run beside vibePic and are never required: <b>Ollama</b> (a local language model, for the AI command bar) and <b>digiCamControl</b> (for tethering). Both are reached over plain local HTTP using Python's <code>urllib</code>. Nothing is sent to any outside service by vibePic itself.</p>
 </section>
 
 <section id="process">
@@ -135,8 +135,10 @@
 <tr><td><code>backend/engine/tether.py</code></td><td>Client for digiCamControl's web API.</td></tr>
 <tr><td><code>frontend/</code></td><td><code>index.html</code>, <code>main.js</code>, <code>bootstrap.js</code>, <code>styles/*.css</code>, <code>core/*.js</code>, <code>tabs/*.js</code>, <code>tabs/develop/*.js</code>. No bundler, no npm.</td></tr>
 <tr><td><code>backend/engine/panorama.py</code></td><td>Stitches overlapping frames; runs through the same background job.</td></tr>
+<tr><td><code>backend/engine/ai_fill.py</code></td><td>The optional AI fill: model download with checksum, and LaMa run with ONNX Runtime.</td></tr>
+<tr><td><code>backend/engine/removal.py</code></td><td>Object removal: the brush masks and the four fills.</td></tr>
 <tr><td><code>backend/engine/retouch.py</code></td><td>Dehaze, spot removal, lens correction, and the shared guided filter.</td></tr>
-<tr><td><code>tests/</code></td><td>23 plain Python scripts. No test framework.</td></tr>
+<tr><td><code>tests/</code></td><td>25 plain Python scripts. No test framework.</td></tr>
 </table></div>
 <p>Dependencies (<code>requirements.txt</code>): <code>numpy</code>, <code>opencv-python-headless</code>, <code>rawpy</code>, <code>exifread</code>, <code>Pillow</code>. Native file dialogs use <code>osascript</code> on macOS and <code>tkinter</code> on Windows and Linux.</p>
 </section>
@@ -148,6 +150,7 @@
 <tr><th>Group</th><th>Routes</th></tr>
 <tr><td>Opening photos</td><td><code>POST /api/browse</code> (native file dialog), <code>/api/load</code></td></tr>
 <tr><td>Reading state</td><td><code>GET /api/ops</code>, <code>/api/app_state</code>, <code>/api/settings</code>, <code>/api/metadata</code>, <code>/api/color_bands</code>, <code>/api/skin_regions</code>, <code>/api/export/dimensions</code></td></tr>
+<tr><td>Object removal</td><td><code>POST /api/remove/apply</code>, <code>/retry</code>, <code>/delete</code>, <code>/overlay</code>, <code>/ai/status</code>, <code>/ai/download</code></td></tr>
 <tr><td>Spot removal</td><td><code>POST /api/spot/toggle</code>, <code>/clear</code>, <code>/overlay</code></td></tr>
 <tr><td>Slider edits</td><td><code>POST /api/adjust</code> (set or update the one slider-owned op of a type)</td></tr>
 <tr><td>Layered edits</td><td><code>POST /api/op/add</code>, <code>/api/op/update</code>, <code>/api/op/remove</code>, <code>/api/op/toggle</code></td></tr>
@@ -199,11 +202,11 @@
 
 <h3>Two kinds of op</h3>
 <div class="grid2">
-  <div class="box"><h4>Slider-owned ("singleton")</h4><p>Exposure, White Balance, Contrast, Saturation, Shadows &amp; Highlights, Sharpen, Focus Sharpen, Noise Reduction, Transform, Crop, Tone Curve, Clarity, Dehaze, Spot Removal, Lens Correction. There is at most one of each. Moving a slider updates that op in place (<code>/api/adjust</code>) instead of piling up new ones.</p></div>
+  <div class="box"><h4>Slider-owned ("singleton")</h4><p>Exposure, White Balance, Contrast, Saturation, Shadows &amp; Highlights, Sharpen, Focus Sharpen, Noise Reduction, Transform, Crop, Tone Curve, Clarity, Dehaze, Spot Removal, Remove Object, Lens Correction. There is at most one of each. Moving a slider updates that op in place (<code>/api/adjust</code>) instead of piling up new ones.</p></div>
   <div class="box"><h4>Layered</h4><p>Masks, Color Mixer bands, Skin &amp; Lips, and anything the AI bar produced. Each is its own op with its own id, added with <code>/api/op/add</code>, and individually removable. An AI edit of a slider type (say Exposure) is a layered op, so it never silently moves your own slider.</p></div>
 </div>
 <p>An op counts as slider-owned only if its type is in <code>SINGLETON_OP_TYPES</code>, it has no mask, and it has no <code>source_command</code>.</p>
-<p><b>Order rule.</b> The stored order is the order edits were made, and the stack keeps it. Four ops are the exception: at render time they are sorted to the front, in this order: <code>denoise</code>, <code>spot_removal</code>, <code>lens_correction</code>, <code>dehaze</code> (a stable sort, so everything else keeps its order). Noise reduction has to see the raw noise, spots are positions on the untouched frame, and the lens and haze are corrected before tone, crop or straighten.</p>
+<p><b>Order rule.</b> The stored order is the order edits were made, and the stack keeps it. Five ops are the exception: at render time they are sorted to the front, in this order: <code>object_removal</code>, <code>denoise</code>, <code>spot_removal</code>, <code>lens_correction</code>, <code>dehaze</code> (a stable sort, so everything else keeps its order). Objects are filled on the frame as shot, noise reduction has to see the raw noise, spots are positions on the untouched frame, and the lens and haze are corrected before tone, crop or straighten.</p>
 </section>
 
 <section id="ops">
@@ -215,6 +218,7 @@
 <tr><td><code>tone_curve</code></td><td>rgb, red, green, blue: up to 16 points each in the editor</td><td>A monotone cubic curve through the points (no overshoot), applied by a 65536-entry table: the rgb curve first, then each channel's own. Flat beyond the first and last point. The editor draws the same maths.</td></tr>
 <tr><td><code>clarity</code></td><td>−100…100</td><td>Local contrast on brightness. A guided filter (radius 1.5 % of the longest side, so preview and export match) separates texture from strong edges, to avoid halos; the difference is added or removed, mostly in mid-tones. Very dark areas are left alone so grain is not boosted. All three channels get the same shift.</td></tr>
 <tr><td><code>dehaze</code></td><td>−100…100</td><td>Positive removes haze with the dark channel prior, refined with a guided filter. Negative blends towards the haze colour.</td></tr>
+<tr><td><code>object_removal</code></td><td>list of removals: brush strokes, keep strokes, fill method</td><td>Content-aware: PatchMatch (Barnes et al.) inside coarse-to-fine completion (Wexler et al.) picks a source for every pixel, and a gradient-domain (Poisson) solve hides the joins. Smooth backdrop: colour carried across from the edges plus grain blocks. Either way the choice of sources is made once on a copy at most 1400 px long and saved with the edit, so preview and export match. AI fill: LaMa paints a 512 px square round the gap once; that patch is saved with the edit and grain is put back at render, so export needs no model. A stroke that closes on itself takes in its inside. Copy from a spot snaps to the best-matching offset; a second shot is aligned by a shift and slight turn (ECC) and read from its file at render time.</td></tr>
 <tr><td><code>spot_removal</code></td><td>list of spots: position, radius, source</td><td>Copies a nearby patch chosen automatically when the spot is clicked, fitted to the surrounding brightness gradient, with a soft edge. Positions are fractions of the untouched frame; clicks are mapped back through lens, straighten and crop. Not copied between photos.</td></tr>
 <tr><td><code>lens_correction</code></td><td>distortion, vignetting, red/cyan, blue/yellow −100…100</td><td>Manual radial model, set by eye; no lens profiles. Distortion keeps the frame filled. Fringe sliders rescale one channel very slightly.</td></tr>
 <tr><td><code>white_balance</code></td><td>temp −100…100, tint −100…100</td><td>Temp scales red by <code>1+0.3·t</code> and blue by <code>1−0.3·t</code>. Tint scales green by <code>1−0.2·g</code>. A simple channel gain, not a colour-temperature model.</td></tr>
@@ -376,7 +380,7 @@
 <h2><span class="n">16</span>Culling</h2>
 <p>A full-screen view over the Library for rating (0–5 stars), picking and rejecting, with a side-by-side compare.</p>
 <ul>
-<li><b>Fast previews.</b> It shows the JPEG the camera embedded in each RAW, shrunk to 2000 px, or at its own size for the 100 % view. No RAW is demosaiced. Neighbouring photos are fetched ahead. It is the camera's rendering, <em>not</em> your vibepic edits. If a RAW has no embedded preview, a slower half-size decode is used.</li>
+<li><b>Fast previews.</b> It shows the JPEG the camera embedded in each RAW, shrunk to 2000 px, or at its own size for the 100 % view. No RAW is demosaiced. Neighbouring photos are fetched ahead. It is the camera's rendering, <em>not</em> your vibePic edits. If a RAW has no embedded preview, a slower half-size decode is used.</li>
 <li><b>Storage.</b> Marks live in the library catalog under <code>cull</code>, next to the edits. They are not written into photo files or XMP, so other programs do not see them.</li>
 <li><b>Safety.</b> Nothing is moved or deleted. Only files found by the folder scan can be read or marked. Catalog saves write a temporary file and swap it in, one writer at a time.</li>
 <li><b>Filtering and export.</b> The grid filters by flag or minimum stars, and "Export Shown" exports only the filtered photos.</li>
@@ -405,7 +409,7 @@
 
 <section id="ai">
 <h2><span class="n">18</span>AI command bar</h2>
-<p>You type a sentence such as "make the yellow pop" or "brighter and a bit warmer". <code>ai_command.py</code> sends it to a <b>local</b> Ollama server (<code>http://localhost:11434</code>, model <code>qwen2.5:7b</code> unless <code>VIBEPIC_OLLAMA_MODEL</code> is set) using Ollama's tool-calling as <em>structured extraction</em>: the model is offered nine tools and returns which to call with which numbers. vibepic does not feed results back, so it is one request and one reply, not an agent loop. The request times out after 120 seconds.</p>
+<p>You type a sentence such as "make the yellow pop" or "brighter and a bit warmer". <code>ai_command.py</code> sends it to a <b>local</b> Ollama server (<code>http://localhost:11434</code>, model <code>qwen2.5:7b</code> unless <code>VIBEPIC_OLLAMA_MODEL</code> is set) using Ollama's tool-calling as <em>structured extraction</em>: the model is offered nine tools and returns which to call with which numbers. vibePic does not feed results back, so it is one request and one reply, not an agent loop. The request times out after 120 seconds.</p>
 <div class="tbl"><table>
 <tr><th>Tool offered to the model</th><th>Becomes op</th></tr>
 <tr><td><code>adjust_exposure</code></td><td>exposure</td></tr>
@@ -423,18 +427,18 @@
 
 <section id="tether">
 <h2><span class="n">19</span>Tethering</h2>
-<p>vibepic does not talk to cameras directly. It drives <b>digiCamControl</b> through that program's built-in web server (default <code>http://127.0.0.1:5513</code>, overridable with <code>VIBEPIC_TETHER_HOST</code>). Requests use query strings such as <code>?slc=get&amp;param1=iso</code>, <code>?slc=set…</code>, <code>?slc=list…</code>, <code>?slc=capture</code>.</p>
+<p>vibePic does not talk to cameras directly. It drives <b>digiCamControl</b> through that program's built-in web server (default <code>http://127.0.0.1:5513</code>, overridable with <code>VIBEPIC_TETHER_HOST</code>). Requests use query strings such as <code>?slc=get&amp;param1=iso</code>, <code>?slc=set…</code>, <code>?slc=list…</code>, <code>?slc=capture</code>.</p>
 <ul>
 <li>The Tether tab polls status every 2 seconds, and only while it is the visible tab.</li>
 <li>Camera settings shown as drop-downs: ISO, Aperture, Shutter Speed, White Balance, Exposure Comp, Image Quality (which controls RAW versus JPEG). Only properties the camera reports get a control.</li>
-<li><b>RAW+JPEG.</b> digiCamControl reports the JPEG half as the last capture, and the RAW may arrive much later (observed from under a minute to over ten). vibepic holds the shot back until the RAW file exists and then shows one entry named for the RAW, never a JPEG placeholder. A shot taken with the camera's own shutter button is detected too.</li>
+<li><b>RAW+JPEG.</b> digiCamControl reports the JPEG half as the last capture, and the RAW may arrive much later (observed from under a minute to over ten). vibePic holds the shot back until the RAW file exists and then shows one entry named for the RAW, never a JPEG placeholder. A shot taken with the camera's own shutter button is detected too.</li>
 <li>Verified only with a <b>Canon 1500D</b>. Other Canon bodies are expected to work; other brands are untested.</li>
 </ul>
 </section>
 
 <section id="tests">
 <h2><span class="n">20</span>Tests</h2>
-<p>The 24 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, focus stacking, culling, recent photos, panorama, the tone curve, clarity, dehaze, spot removal and lens correction, and watermark, size limit and export presets. They run against a throwaway data folder, so your own settings and catalogs are not touched.</p>
+<p>The 25 scripts in <code>tests/</code> each run on their own (<code>python tests/test_denoise.py</code>) and print numbered checks. They cover: the edit pipeline, the HTTP server, history, local/gradient/radial/range masks, skin tone, colour analysis, export, app state, AI command parsing (no network), tether client (no network), presets and copy/paste, noise reduction, focus stacking, culling, recent photos, panorama, the tone curve, clarity, dehaze, spot removal and lens correction, object removal, and watermark, size limit and export presets. They run against a throwaway data folder, so your own settings and catalogs are not touched.</p>
 <div class="why warn"><b>What is not tested.</b> There are no automated tests for the frontend (histogram, overlays, panels were checked by hand in a browser), no end-to-end tests, and no tests against a real camera or a real Ollama model.</div>
 </section>
 
@@ -447,10 +451,11 @@
 <tr><td>Release: print</td><td><span class="tag bad">NOT BUILT</span></td><td>The Physical sub-tab is a placeholder.</td></tr>
 <tr><td>Release: digital</td><td><span class="tag warn">LIMIT</span></td><td>One photo at a time (the Library's Export All does a folder, at quality 95 and full size); colour is sRGB only; the watermark is text only (no logo) and is not previewed on screen; the size limit is for JPG only; Export All uses none of the watermark, limit or presets.</td></tr>
 <tr><td>Object-aware recolour</td><td><span class="tag bad">NOT BUILT</span></td><td><code>recolor_masked</code> needs a segmentation mask; there is no segmentation model.</td></tr>
-<tr><td>Culling marks</td><td><span class="tag warn">LIMIT</span></td><td>Stored in vibepic's catalog only (no XMP), no bulk clear, previews show the camera's rendering.</td></tr>
+<tr><td>Culling marks</td><td><span class="tag warn">LIMIT</span></td><td>Stored in vibePic's catalog only (no XMP), no bulk clear, previews show the camera's rendering.</td></tr>
 <tr><td>Focus stacking quality</td><td><span class="tag warn">NEW</span></td><td>Not yet validated on a real focus series; see the Focus stacking section for halos, ghosting and noise.</td></tr>
 <tr><td>Panorama</td><td><span class="tag warn">LIMIT</span></td><td>No parallax correction, no vignetting or white balance matching, no manual control points.</td></tr>
 <tr><td>HDR merge</td><td><span class="tag bad">NOT BUILT</span></td><td>Idea only.</td></tr>
+<tr><td>Object removal</td><td><span class="tag warn">NEW</span></td><td>Hidden parts of a product are invented, not recovered, without a second shot. The AI model is optional, and shadows and reflections are not detected for you. Large geometric patterns need Copy from a spot. The second shot must be from the same camera position.</td></tr>
 <tr><td>Spot removal</td><td><span class="tag warn">LIMIT</span></td><td>Source patch cannot be chosen by hand; unreliable across busy detail; no brush strokes, only circles.</td></tr>
 <tr><td>Lens correction</td><td><span class="tag warn">LIMIT</span></td><td>Manual only, no lens profiles. Changing distortion after drawing a mask moves the photo under the mask.</td></tr>
 <tr><td>Dehaze</td><td><span class="tag warn">NEW</span></td><td>Tested on artificial haze only.</td></tr>
@@ -470,7 +475,7 @@
 </section>
 
 <footer>
-vibepic · <code>run.py</code>, <code>backend/</code>, <code>frontend/</code>, <code>tests/</code>, <code>docs/</code> · This page: <code>docs/design.html</code> · Licensed under the GNU GPL v3 · Written from the code on <code>main</code> as of 12 Dec 2026 (histogram, before/after, copy/paste and presets, noise reduction, focus stacking, range masks, culling, recent photos, panorama).
+vibePic · <code>run.py</code>, <code>backend/</code>, <code>frontend/</code>, <code>tests/</code>, <code>docs/</code> · This page: <code>docs/design.html</code> · Licensed under the GNU GPL v3 · Written from the code on <code>main</code> as of 12 Dec 2026 (histogram, before/after, copy/paste and presets, noise reduction, focus stacking, range masks, culling, recent photos, panorama).
 </footer>
 </main>
 </div>

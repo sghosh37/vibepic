@@ -15,6 +15,7 @@ import numpy as np
 import cv2
 
 from .color_analysis import BAND_WIDTH_DEG
+from .removal import object_removal
 from .retouch import dehaze, guided_filter, lens_correction, spot_removal
 
 
@@ -724,6 +725,7 @@ OP_REGISTRY = {
     "clarity": clarity,
     "dehaze": dehaze,
     "spot_removal": spot_removal,
+    "object_removal": object_removal,
     "lens_correction": lens_correction,
     "exposure": exposure,
     "white_balance": white_balance,

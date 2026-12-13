@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
+from backend.engine import ai_fill
 from backend.api.state import session
 from backend.api import app_state, export_presets, presets, stacking
 from backend.engine import ai_command
@@ -299,6 +300,26 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/load":
                 result = session.load(body["path"])
                 self._send_json(result)
+
+            elif self.path == "/api/remove/apply":
+                self._send_json(session.remove_object(
+                    body["strokes"], body.get("keep"), body.get("method", "smooth"),
+                    body.get("source"), body.get("shot")))
+
+            elif self.path == "/api/remove/retry":
+                self._send_json(session.retry_removal(body["id"]))
+
+            elif self.path == "/api/remove/ai/status":
+                self._send_json(ai_fill.status())
+
+            elif self.path == "/api/remove/ai/download":
+                self._send_json(ai_fill.start_download())
+
+            elif self.path == "/api/remove/delete":
+                self._send_json(session.delete_removal(body["id"]))
+
+            elif self.path == "/api/remove/overlay":
+                self._send_json(session.get_removal_overlay())
 
             elif self.path == "/api/spot/toggle":
                 self._send_json(session.toggle_spot(body["x"], body["y"], body["size"]))

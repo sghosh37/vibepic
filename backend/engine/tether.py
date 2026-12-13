@@ -3,7 +3,7 @@
 
 """
 Lightroom-style tethered capture, via digiCamControl (https://digicamcontrol.com/)
-running on the same machine with its camera and web server connected. vibepic
+running on the same machine with its camera and web server connected. vibePic
 never talks to camera hardware/SDKs directly - digiCamControl (using Canon's
 own EDSDK under the hood) owns that, and exposes a small HTTP remote-control
 API on port 5513 (Settings -> Webserver in its GUI) that this module drives
@@ -44,7 +44,7 @@ CAPTURE_TIMEOUT = 10  # shutter + transfer of a single RAW frame
 # caller-supplied command string into the digiCamControl request.
 # "compressionsetting" is the RAW/JPEG capture-format control (confirmed live:
 # reports e.g. "RAW + Large Fine JPEG" when the camera shoots both) - exposed
-# so a vibepic user can confirm/set RAW capture directly rather than needing
+# so a vibePic user can confirm/set RAW capture directly rather than needing
 # the camera's own menu.
 KNOWN_PROPERTIES = ["iso", "aperture", "shutterspeed", "whitebalance", "exposurecompensation", "compressionsetting"]
 
@@ -160,7 +160,7 @@ def capture(folder: str, timeout_s: float = CAPTURE_TIMEOUT) -> dict:
 
 def get_last_captured() -> dict:
     """One-shot lastcaptured fetch (no poll loop, unlike capture() above) -
-    for passively noticing a capture vibepic didn't itself trigger (e.g.
+    for passively noticing a capture vibePic didn't itself trigger (e.g.
     the camera's own physical shutter button)."""
     try:
         filename = _slc("get", "lastcaptured")

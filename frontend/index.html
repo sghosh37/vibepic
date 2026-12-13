@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>vibepic</title>
+<title>vibePic</title>
 <link rel="stylesheet" href="styles/base.css" />
 <link rel="stylesheet" href="styles/library.css" />
 <link rel="stylesheet" href="styles/develop.css" />
@@ -16,7 +16,7 @@
 <body>
 
 <header>
-  <div class="brand">vibe<span>pic</span></div>
+  <div class="brand">vibe<span>Pic</span></div>
   <div id="tab-bar">
     <button class="tab-btn" data-tab="library">Library</button>
     <button class="tab-btn" data-tab="develop">Develop</button>
@@ -112,6 +112,8 @@
         <canvas id="clip-overlay" style="display:none"></canvas>
         <img id="range-overlay" draggable="false" style="display:none" />
         <img id="spot-overlay" draggable="false" style="display:none" />
+        <img id="remove-outlines" draggable="false" style="display:none" />
+        <canvas id="remove-canvas" style="display:none"></canvas>
         <div id="spot-cursor" style="display:none"></div>
         <img id="before-img" draggable="false" style="display:none" />
         <div id="before-badge" style="display:none">BEFORE</div>
@@ -279,6 +281,33 @@
       <div class="collapsible-group" data-group="retouch">
         <button class="collapsible-header" type="button"><span>Retouch &amp; Lens</span><span class="chevron">▾</span></button>
         <div class="collapsible-body">
+          <div class="section">
+            <div class="section-label">Remove Object</div>
+            <div class="spot-tools">
+              <button id="remove-tool-btn" type="button" title="Brush over the prop, hand or stand with its shadow and reflection, or draw a loop round it. Esc finishes; [ and ] change the brush; Space + drag moves the photo" disabled>Paint Object</button>
+              <button id="remove-keep-btn" type="button" title="Brush over what mustn't change or be copied, such as the product's edge" disabled>Keep</button>
+              <button id="remove-undo-btn" type="button" title="Take back the last stroke" disabled>Undo Stroke</button>
+            </div>
+            <label class="spot-size">Brush <input type="range" id="remove-size" min="3" max="80" step="1" value="15" /></label>
+            <label class="remove-method">Fill with
+              <select id="remove-method">
+                <option value="ai">AI fill</option>
+                <option value="texture" selected>Content-aware</option>
+                <option value="smooth">Smooth backdrop</option>
+                <option value="clone">Copy from a spot</option>
+                <option value="shot">Another shot</option>
+              </select>
+            </label>
+            <div id="remove-hint"></div>
+            <div id="remove-ai-notice" style="display:none">The AI model was trained on photos offered for research and education only (the Places dataset). Whether that limits paid work is legally unsettled, so check that it suits your use. The other fills don't use it.</div>
+            <button id="remove-download-btn" type="button" style="display:none">Download AI Model (93 MB)</button>
+            <div class="spot-tools">
+              <button id="remove-pick-btn" type="button" style="display:none" disabled>Pick Spot</button>
+              <button id="remove-shot-btn" type="button" style="display:none" disabled>Choose Shot…</button>
+              <button id="remove-apply-btn" type="button" disabled>Remove</button>
+            </div>
+            <div id="remove-list"></div>
+          </div>
           <div class="section">
             <div class="section-label">Spot Removal</div>
             <div class="spot-tools">

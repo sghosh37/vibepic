@@ -238,7 +238,7 @@ def check_capture_timeout_mocked():
 
 def check_tether_check_new_capture():
     # Session-level passive shutter-watch polling: notices a capture
-    # vibepic didn't itself trigger (e.g. the camera's own physical
+    # vibePic didn't itself trigger (e.g. the camera's own physical
     # shutter button), without double-processing a capture that
     # tether_capture() already handled itself.
     session = Session()

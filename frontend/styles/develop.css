@@ -299,6 +299,18 @@
 .spot-size { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
 .spot-size input { flex: 1; }
 
+/* ---- remove object ---- */
+#remove-canvas, #remove-outlines { position: absolute; pointer-events: none; z-index: 3; max-width: none; max-height: none; transform-origin: center center; }
+#remove-canvas { opacity: 0.45; }
+#remove-tool-btn.active, #remove-pick-btn.active { border-color: var(--accent); color: var(--accent); }
+#remove-keep-btn.active { border-color: #30d158; color: #30d158; }
+.remove-method { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
+.remove-method select { flex: 1; }
+#remove-hint { font-size: 11px; color: var(--text-dim); margin: 6px 0; line-height: 1.4; }
+#remove-ai-notice { font-size: 11px; color: var(--text-secondary); border-left: 2px solid var(--accent); padding-left: 8px; margin: 6px 0; line-height: 1.4; }
+.remove-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--text-secondary); margin-top: 6px; }
+.remove-item button { padding: 1px 7px; }
+
 /* ---- top bar / lower panel hidden ---- */
 #develop-view.top-hidden > .view-toolbar,
 #develop-view.bottom-hidden > #ai-bar-wrap,

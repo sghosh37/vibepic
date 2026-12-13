@@ -66,7 +66,7 @@ els.changeDataRootBtn.addEventListener("click", async () => {
   try {
     const { path } = await post("/api/browse_folder");
     if (!path) return;
-    if (!confirm(`Point vibepic's metadata at:\n${path}\n\nThis resets the current session (open photo, loaded library). Continue?`)) {
+    if (!confirm(`Point vibePic's metadata at:\n${path}\n\nThis resets the current session (open photo, loaded library). Continue?`)) {
       return;
     }
     await post("/api/settings/data_root", { path });

@@ -22,6 +22,7 @@ import numpy as np
 
 from backend.engine.decoder import load_image, is_raw, resize_to_fit, resize_to_fill, save_image, sharpen_output
 from backend.engine.edit_stack import EditStack, EditOp, render_order
+from backend.engine import removal
 from backend.engine.retouch import spot_removal
 from backend.engine import library, catalog, tether
 from backend.api import app_state, recent, presets
@@ -47,7 +48,7 @@ SKIN_TONE_DEFAULTS = {
 SINGLETON_OP_TYPES = {
     "exposure", "white_balance", "contrast", "saturation",
     "shadows_highlights", "sharpen", "focus_sharpen", "denoise", "transform", "crop", "tone_curve", "clarity",
-    "dehaze", "spot_removal", "lens_correction",
+    "dehaze", "spot_removal", "lens_correction", "object_removal",
 }
 
 
@@ -78,6 +79,7 @@ OP_DISPLAY_NAMES = {
     "clarity": "Clarity",
     "dehaze": "Dehaze",
     "spot_removal": "Spot Removal",
+    "object_removal": "Remove Object",
     "lens_correction": "Lens Correction",
     "transform": "Transform",
     "crop": "Crop",
@@ -487,7 +489,7 @@ class Session:
         return capture
 
     def _process_new_capture(self, raw_filename: str) -> dict | None:
-        """Shared by an active vibepic-triggered capture and the passive
+        """Shared by an active vibePic-triggered capture and the passive
         shutter-watch poll - both end up here once they've claimed a
         newly-seen lastcaptured filename. Returns a strip entry immediately
         only if the RAW file is already on disk (either raw_filename IS one,
@@ -549,7 +551,7 @@ class Session:
             self._tether_capture_in_progress = False
 
     def tether_check_new_capture(self) -> dict | None:
-        """Passively notices a capture vibepic didn't itself trigger (e.g.
+        """Passively notices a capture vibePic didn't itself trigger (e.g.
         the camera's own physical shutter button) - polled from the
         frontend's existing status-poll cycle. Skips entirely while an
         active tether_capture() is in flight, since that path already
@@ -747,7 +749,7 @@ class Session:
         for o in self.stack.ops:
             if o.mask_ref is not None:
                 continue
-            if o.type == "spot_removal":  # spots belong to this one photo
+            if o.type in ("spot_removal", "object_removal"):  # these belong to this one photo
                 continue
             if not include_geometry and o.type in self.GEOMETRY_OP_TYPES:
                 continue
@@ -947,24 +949,145 @@ class Session:
         op = next((o for o in self.stack.ops if o.type == "spot_removal"), None)
         return op, list(op.params.get("spots", [])) if op else []
 
+    def _source_points(self, points: list) -> list[tuple[float, float]]:
+        """Points given as fractions of the shown preview, as fractions of the
+        photo itself (before lens correction, crop and straighten). Points off
+        the photo are dropped."""
+        h, w = self._preview_source().shape[:2]
+        coords = np.ones((h, w, 3), np.float32)  # each pixel knows where it came from
+        coords[..., 0] = (np.arange(w, dtype=np.float32) + 0.5)[None, :] / w
+        coords[..., 1] = (np.arange(h, dtype=np.float32) + 0.5)[:, None] / h
+        shown = self._through_geometry(coords)
+        sh, sw = shown.shape[:2]
+        found = []
+        for x, y in points:
+            x, y = min(1.0, max(0.0, float(x))), min(1.0, max(0.0, float(y)))
+            sx, sy, inside = (float(v) for v in shown[min(sh - 1, int(y * sh)), min(sw - 1, int(x * sw))])
+            if inside >= 0.999:
+                found.append((sx, sy))
+        return found
+
+    # ---- remove object ----
+    def _removals(self) -> tuple[EditOp | None, list[dict]]:
+        op = next((o for o in self.stack.ops if o.type == "object_removal"), None)
+        return op, list(op.params.get("items", [])) if op else []
+
+    def _source_strokes(self, strokes: list) -> list[dict]:
+        """Brush strokes painted on the preview, moved onto the photo itself."""
+        h, w = self._preview_source().shape[:2]
+        shown = self._through_geometry(np.ones((h, w, 3), np.float32))
+        sh, sw = shown.shape[:2]
+        out = []
+        for stroke in strokes or []:
+            pts = stroke["pts"][:400]
+            radius = min(0.2, max(0.001, float(stroke["r"])))  # of the shown longer side
+            # how big the brush is on the photo: measure a short step from a point
+            x, y = pts[len(pts) // 2]
+            step_x = radius * max(sw, sh) / sw
+            near = self._source_points([(x, y), (x + step_x if x < 0.5 else x - step_x, y)])
+            moved = self._source_points(pts)
+            if not moved:
+                continue
+            if len(near) == 2:
+                radius = float(np.hypot((near[1][0] - near[0][0]) * w, (near[1][1] - near[0][1]) * h)) / max(w, h)
+            out.append({"pts": [[round(a, 5), round(b, 5)] for a, b in moved], "r": round(radius, 5)})
+        return out
+
+    def remove_object(self, strokes: list, keep: list | None = None, method: str = "smooth",
+                      source: list | None = None, shot: str | None = None) -> dict:
+        """strokes/keep: brush strokes, and source: the place to copy from, all
+        as fractions of the shown preview."""
+        self._require_loaded()
+        photo = self.stack.source_path
+        painted = self._source_strokes(strokes)
+        if not painted:
+            raise ValueError("Paint over the object first")
+        kept = self._source_strokes(keep)
+        _, items = self._removals()
+        image = removal.object_removal(self._preview_source(), items)
+        offset = None
+        if method == "clone":
+            picked = self._source_points([source]) if source else []
+            if not picked:
+                raise ValueError("Click the photo to pick where to copy from")
+            h, w = image.shape[:2]
+            mask = removal.stroke_mask(painted, h, w)
+            ys, xs = np.nonzero(mask)
+            offset = (picked[0][0] - float(xs.mean()) / w, picked[0][1] - float(ys.mean()) / h)
+        item = removal.build_item(image, painted, kept, method, offset=offset, shot=shot)
+        if self.stack.source_path != photo:  # filling takes a while
+            raise ValueError("The photo changed while the object was being removed")
+        _, items = self._removals()
+        return self._set_removals(items + [item], "Remove Object")
+
+    def retry_removal(self, item_id: str) -> dict:
+        """Fill the same painted area again, differently."""
+        self._require_loaded()
+        photo = self.stack.source_path
+        _, items = self._removals()
+        at = next((n for n, i in enumerate(items) if i["id"] == item_id), None)
+        if at is None or items[at]["method"] != "texture":
+            raise ValueError("Only a content-aware fill can be tried again")
+        old = items[at]
+        image = removal.object_removal(self._preview_source(), items[:at])
+        item = removal.build_item(image, old["strokes"], old["keep"], "texture",
+                                  variant=old.get("variant", 0) + 1)
+        item["id"] = item_id
+        if self.stack.source_path != photo:
+            raise ValueError("The photo changed while the object was being removed")
+        return self._set_removals(items[:at] + [item] + items[at + 1:], "Remove Object: Try Again")
+
+    def delete_removal(self, item_id: str) -> dict:
+        self._require_loaded()
+        _, items = self._removals()
+        return self._set_removals([i for i in items if i["id"] != item_id], "Restored Object")
+
+    def _set_removals(self, items: list[dict], label: str) -> dict:
+        op, _ = self._removals()
+        if op is None:
+            self.stack.add(EditOp.new("object_removal", {"items": items}))
+        else:
+            op.params = {"items": items}
+        self._commit_history(label)
+        self._persist_stack()
+        return self.state_response()
+
+    def get_removal_overlay(self) -> dict:
+        """Outlines of what has been removed, and which removals can't be drawn
+        because their second shot is gone."""
+        self._require_loaded()
+        h, w = self._preview_source().shape[:2]
+        _, items = self._removals()
+        lines = np.zeros((h, w), np.uint8)
+        for item in items:
+            mask = (removal.stroke_mask(item["strokes"], h, w)
+                    & ~removal.stroke_mask(item.get("keep"), h, w, fill_loops=False))
+            outlines, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+            cv2.drawContours(lines, outlines, -1, 255, 1, cv2.LINE_AA)
+        lines = self._through_geometry(np.dstack([lines.astype(np.float32) / 255] * 3))[..., 0]
+        rgba = np.zeros((*lines.shape, 4), np.uint8)
+        rgba[..., :3] = 255
+        rgba[..., 3] = np.clip(lines * 200.0, 0, 255).astype(np.uint8)
+        ok, buf = cv2.imencode(".png", rgba)
+        if not ok:
+            raise RuntimeError("Failed to encode removal overlay")
+        gone = removal.missing_shots(items)
+        return {"png_b64": base64.b64encode(buf.tobytes()).decode("ascii"),
+                "missing": [i["id"] for i in items if i.get("shot") in gone]}
+
     def toggle_spot(self, x: float, y: float, size: float) -> dict:
         """Click at (x, y), fractions of the shown preview: remove the spot under
         the pointer from the list, or add one there. size: radius as a fraction
         of the photo's longer side."""
         from backend.engine.retouch import choose_source, spot_pixels
         self._require_loaded()
-        x, y = min(1.0, max(0.0, float(x))), min(1.0, max(0.0, float(y)))
         size = min(0.08, max(0.001, float(size)))
         src = self._preview_source()
         h, w = src.shape[:2]
-        coords = np.ones((h, w, 3), np.float32)  # each pixel knows where it came from
-        coords[..., 0] = (np.arange(w, dtype=np.float32) + 0.5)[None, :] / w
-        coords[..., 1] = (np.arange(h, dtype=np.float32) + 0.5)[:, None] / h
-        shown = self._through_geometry(coords)
-        sh, sw = shown.shape[:2]
-        sx, sy, inside = (float(v) for v in shown[min(sh - 1, int(y * sh)), min(sw - 1, int(x * sw))])
-        if inside < 0.999:
+        found = self._source_points([(x, y)])
+        if not found:
             raise ValueError("That is outside the photo")
+        sx, sy = found[0]
 
         op, spots = self._spots()
         px, py = sx * w, sy * h
@@ -1120,6 +1243,10 @@ class Session:
         # decode cached in _decoded_full, which is preview-resolution only.
         if self._has_skin_tone_ops():
             self._ensure_skin_regions()
+        gone = removal.missing_shots(self._removals()[1])
+        if gone:
+            raise ValueError(f"The other shot used to remove an object is missing: {gone[0]}. "
+                             "Put the file back, or delete that removal in Develop.")
         if progress_cb:
             progress_cb(10, "Rendering")
         rendered = self.stack.render()

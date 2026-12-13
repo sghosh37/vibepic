@@ -30,6 +30,7 @@ import "./metadata-modal.js";
 import "./presets.js";
 import "./tone-curve.js";
 import "./spots.js";
+import "./remove-object.js";
 import { syncClipOverlay } from "./histogram.js";
 import { syncBeforeOverlay } from "./compare.js";
 import { syncRangeOverlay } from "./masks/range-overlay.js";
@@ -37,7 +38,8 @@ import { syncRangeOverlay } from "./masks/range-overlay.js";
 export function enableDevelopControls() {
   [els.aiInput, els.aiBtn, els.metadataBtn, els.lassoToolBtn, els.gradientToolBtn, els.radialToolBtn,
     document.getElementById("range-lum-tool-btn"), document.getElementById("range-color-tool-btn"),
-    document.getElementById("spot-tool-btn"), document.getElementById("spot-clear-btn")].forEach(el => el.disabled = false);
+    document.getElementById("spot-tool-btn"), document.getElementById("spot-clear-btn"),
+    document.getElementById("remove-tool-btn"), document.getElementById("remove-keep-btn")].forEach(el => el.disabled = false);
   els.aiProposalModal.classList.remove("open");
   els.aiStatus.textContent = "";
   els.sliders.forEach(row => {

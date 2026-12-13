@@ -13,6 +13,7 @@ import time
 import cv2
 import numpy as np
 
+from . import removal
 from .decoder import RAW_EXTENSIONS, load_image, save_image
 from .edit_stack import EditStack, EditOp
 
@@ -78,7 +79,7 @@ def _orient_embedded(bgr: np.ndarray, flip: int) -> np.ndarray:
 def preview_bytes(abs_path: str, max_dim: int | None = 2000) -> bytes:
     """JPEG for culling: the preview the camera embedded in the RAW, so no
     demosaic is needed. max_dim=None returns it at its own size. It shows the
-    camera's rendering, not vibepic edits."""
+    camera's rendering, not vibePic edits."""
     if max_dim is None and RAWPY_AVAILABLE:
         try:
             with rawpy.imread(abs_path) as raw:
@@ -211,6 +212,10 @@ def export_library(library_root: str, out_root: str, catalog: dict | None = None
                 stack.metadata_overrides = catalog_mod.get_metadata(catalog, rel_path)
             else:
                 stack = EditStack.load(abs_path)  # fallback: no catalog, or not yet migrated
+            for op in stack.ops:
+                gone = removal.missing_shots(op.params.get("items")) if op.type == "object_removal" and op.enabled else []
+                if gone:
+                    raise ValueError(f"The other shot used to remove an object is missing: {gone[0]}")
             rendered = stack.render(max_dim=None)
             out_path = os.path.join(out_root, _output_relpath(rel_path))
             os.makedirs(os.path.dirname(out_path), exist_ok=True)

@@ -46,10 +46,10 @@ class EditOp:
 
 
 # These run first, in this order, whatever order they were added in. Everything
-# else keeps the order it was added. Noise is measured on the untouched frame,
-# spots are placed on it, then the lens is corrected and haze removed before
-# tone, crop or straighten.
-_RUNS_FIRST = {"denoise": 0, "spot_removal": 1, "lens_correction": 2, "dehaze": 3}
+# else keeps the order it was added. Objects are removed from the untouched
+# frame, noise is measured on it, spots are placed on it, then the lens is
+# corrected and haze removed before tone, crop or straighten.
+_RUNS_FIRST = {"object_removal": 0, "denoise": 1, "spot_removal": 2, "lens_correction": 3, "dehaze": 4}
 
 
 def render_order(ops: list) -> list:

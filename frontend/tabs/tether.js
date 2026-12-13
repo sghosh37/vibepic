@@ -209,7 +209,7 @@ async function pollStatus() {
   } catch (e) {
     // transient - leave the last-known banner up rather than flashing errors every couple seconds
   }
-  // Passively notice a capture vibepic didn't itself trigger (e.g. the
+  // Passively notice a capture vibePic didn't itself trigger (e.g. the
   // camera's own physical shutter button) - piggybacks on this same poll
   // cycle rather than running its own separate timer.
   try {

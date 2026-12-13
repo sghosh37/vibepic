@@ -46,6 +46,7 @@ function setActive(on) {
   active = on && state.loaded;
   toolBtn.classList.toggle("active", active);
   els.zoomViewport.classList.toggle("spot-mode", active);
+  els.zoomViewport.classList.toggle("spot-on", active);
   if (!active) cursor.style.display = "none";
   refreshOverlay();
 }
@@ -56,7 +57,7 @@ clearBtn.addEventListener("click", async () => {
 });
 window.addEventListener("keydown", e => { if (e.key === "Escape" && active) setActive(false); });
 // Another tool or another panel section ends spot mode.
-["lasso-tool-btn", "gradient-tool-btn", "radial-tool-btn", "range-lum-tool-btn", "range-color-tool-btn"]
+["remove-tool-btn", "remove-keep-btn", "lasso-tool-btn", "gradient-tool-btn", "radial-tool-btn", "range-lum-tool-btn", "range-color-tool-btn"]
   .forEach(id => document.getElementById(id).addEventListener("click", () => setActive(false)));
 document.querySelectorAll(".collapsible-header").forEach(header => header.addEventListener("click", () => {
   if (!toolBtn.closest(".collapsible-group").classList.contains("open")) setActive(false);

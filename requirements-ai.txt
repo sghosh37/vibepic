@@ -1,0 +1,4 @@
+# Optional: only for the AI fill in Remove Object.
+#   pip install -r requirements-ai.txt
+# The model itself (93 MB) is downloaded from the Develop tab when you ask for it.
+onnxruntime
