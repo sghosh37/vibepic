@@ -2,6 +2,57 @@
 
 **Documentation:** [About](https://sghosh37.github.io/vibepic/) · [Tutorials](https://sghosh37.github.io/vibepic/tutorials.html) · [Software design](https://sghosh37.github.io/vibepic/design.html)
 
+## Get the code
+
+New to GitHub? You don't need an account. "Cloning" just means downloading a
+copy of the project to your computer with a free tool called Git.
+
+1. **Open a terminal.**
+   - Windows: press the Start button, type `PowerShell` and press Enter.
+   - macOS: press Cmd+Space, type `Terminal` and press Enter.
+   - Linux: open your Terminal app.
+
+2. **Install Git and Python** (skip what you already have).
+
+   Windows, one command at a time:
+   ```powershell
+   winget install -e --id Git.Git
+   ```
+   ```powershell
+   winget install -e --id Python.Python.3.13
+   ```
+   macOS: run the command below for Git, and get Python from
+   [python.org](https://www.python.org/downloads/).
+   ```bash
+   xcode-select --install
+   ```
+   Linux (Ubuntu / Debian):
+   ```bash
+   sudo apt install git python3 python3-venv python3-tk
+   ```
+
+   **Then close the terminal and open a new one**, so it finds what you
+   installed. `git --version` should now print a version number.
+
+3. **Clone the project.** This creates a folder named `vibepic` inside the
+   folder your terminal is in, which is normally your home folder:
+   ```
+   git clone https://github.com/sghosh37/vibepic.git
+   ```
+
+4. **Go into that folder.** All the commands below are run from here:
+   ```
+   cd vibepic
+   ```
+
+**To update later**, open a terminal, go into the folder with `cd vibepic`
+and run `git pull`. Your photos and edits are not stored in this folder.
+
+**Without Git:** download the
+[ZIP file](https://github.com/sghosh37/vibepic/archive/refs/heads/main.zip),
+unzip it, and open a terminal in the unzipped `vibepic-main` folder. To
+update, download it again.
+
 ## Run it
 
 No compilation or build step of any kind — the backend is pure Python stdlib
@@ -23,6 +74,11 @@ JS/CSS, no npm/webpack/bundler). You only need Python and the packages in
    py -m venv .venv
    .\.venv\Scripts\Activate.ps1
    python -m pip install -r requirements.txt
+   ```
+   If PowerShell says that running scripts is disabled, run this once, then
+   activate again:
+   ```powershell
+   Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
    ```
 
    Windows Command Prompt:
